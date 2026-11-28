@@ -12,6 +12,8 @@ import { RedirectSharedList, TierTabs, UseAsBase } from "@/components/TierAction
 import { Unavailable } from "@/components/Unavailable";
 import { type Hero, type HeroStat, type Rank, getHeroStats, getHeroes, getRanks, safe } from "@/lib/api";
 import { type Row, tierTone } from "@/lib/tierlist";
+import { TIERS, TIER_VERDICT } from "@/lib/verdict";
+import { Term } from "@/components/Term";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/herramientas/tierlist">): Promise<Metadata> {
   const { lang } = await params;
@@ -25,14 +27,6 @@ const BASE = "/herramientas/tierlist";
 /** Con menos partidas que esto, el % de victorias se mueve demasiado por azar para clasificar con él. */
 const MIN_SAMPLE = 500;
 
-/** Cortes por % de victorias: cada fila empieza en su mínimo. La última recoge todo lo que queda por debajo. */
-const TIERS = [
-  { label: "S", min: 0.54 },
-  { label: "A", min: 0.52 },
-  { label: "B", min: 0.5 },
-  { label: "C", min: 0.48 },
-  { label: "D", min: 0 },
-] as const;
 
 export default async function TierListPage({ searchParams }: PageProps<"/[lang]/herramientas/tierlist">) {
   const t = (await getT()).tierlist;
@@ -49,7 +43,8 @@ export default async function TierListPage({ searchParams }: PageProps<"/[lang]/
 }
 
 async function Board({ searchParams }: { searchParams: PageProps<"/[lang]/herramientas/tierlist">["searchParams"] }) {
-  const t = (await getT()).tierlist;
+  const c = await getT();
+  const t = c.tierlist;
   const { compact, date, num } = await getFormat();
   const sp = await searchParams;
   const n = typeof sp.rango === "string" ? Number(sp.rango) : NaN;
@@ -85,7 +80,13 @@ async function Board({ searchParams }: { searchParams: PageProps<"/[lang]/herram
     <>
       {rankOptions.length > 0 && <RankLinks ranks={rankOptions} tier={tier} />}
 
-      <p className="mt-6 max-w-[78ch] text-sm text-ivory-dim">
+      <p className="mt-6 max-w-[78ch] text-ivory">
+        {t.newbie}{" "}
+        <Term tip={c.common.glossary.tiers} className="text-brass">
+          {t.newbieTerm}
+        </Term>
+      </p>
+      <p className="mt-2 max-w-[78ch] text-sm text-ivory-dim">
         {t.summary(date(stats.since), rank ? t.scopeRank(rank.name) : t.scopeAll, compact(stats.totalMatches))}
       </p>
 
@@ -95,7 +96,10 @@ async function Board({ searchParams }: { searchParams: PageProps<"/[lang]/herram
             <div className="tier-label" style={tierTone(i, groups.length)}>
               <div className="text-center">
                 <span className="block font-display text-[2.1rem] font-bold leading-none">{g.label}</span>
-                <span className="mt-1 block text-[0.7rem] font-semibold tracking-wide">
+                <span className="mt-1.5 block text-[0.62rem] font-bold uppercase leading-tight tracking-[0.08em]">
+                  {c.common.verdict[TIER_VERDICT[i]]}
+                </span>
+                <span className="mt-0.5 block text-[0.68rem] font-semibold tracking-wide opacity-80">
                   {g.min > 0 ? `≥ ${num(g.min * 100)}%` : `< ${num(TIERS[i - 1].min * 100)}%`}
                 </span>
               </div>

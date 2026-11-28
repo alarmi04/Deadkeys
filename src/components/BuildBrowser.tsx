@@ -76,7 +76,7 @@ export function BuildBrowser({
     <section aria-label={t.aria} className="mt-6">
       <div
         aria-hidden="true"
-        className="hidden items-end gap-4 border-b border-brass px-4 pb-2 text-xs font-bold tracking-[0.12em] text-brass uppercase md:grid md:grid-cols-[minmax(0,1fr)_5rem_5.5rem_minmax(0,17rem)_1.25rem]"
+        className="hidden items-end gap-4 border-b border-brass px-4 pb-2 text-xs font-bold tracking-[0.12em] text-brass uppercase md:grid md:grid-cols-[minmax(0,1fr)_6rem_5.5rem_minmax(0,19rem)_1.25rem]"
       >
         <span>{t.build}</span>
         <span className="text-right">{t.wins}</span>
@@ -85,10 +85,11 @@ export function BuildBrowser({
         <span />
       </div>
       <ol className="md:border-x md:border-b md:border-brass-dim">
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <BuildRow
             key={r.stat.buildId}
             row={r}
+            index={i}
             hero={heroes[r.stat.heroId]}
             items={items}
             tier={tier}
@@ -129,6 +130,7 @@ function keyItems(detail: BuildDetail | null, items: Record<number, BrowserItem>
 
 function BuildRow({
   row,
+  index,
   hero,
   items,
   tier,
@@ -137,6 +139,7 @@ function BuildRow({
   onToggle,
 }: {
   row: BrowserRow;
+  index: number;
   hero: BrowserHero | undefined;
   items: Record<number, BrowserItem>;
   tier: number | null;
@@ -157,12 +160,19 @@ function BuildRow({
           onClick={() => onToggle(stat.buildId)}
           aria-expanded={expanded}
           aria-controls={expanded ? panelId : undefined}
-          className={`group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors md:grid-cols-[minmax(0,1fr)_5rem_5.5rem_minmax(0,17rem)_1.25rem] ${
+          className={`group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors md:grid-cols-[minmax(0,1fr)_6rem_5.5rem_minmax(0,19rem)_1.25rem] ${
             expanded ? "bg-wine-raised" : "hover:bg-wine/50"
           }`}
         >
-          <span className="flex min-w-0 items-center gap-3">
-            <HeroThumb hero={hero} size={44} />
+          <span className="flex min-w-0 items-center gap-3.5">
+            <span className="relative shrink-0">
+              <span className="block size-14 overflow-hidden rounded-full border-2 border-brass bg-ox-deep shadow-[0_6px_12px_-4px_rgb(0_0_0/0.8)]">
+                <HeroThumb hero={hero} size={56} />
+              </span>
+              <span className="keytag-no !-top-1.5 !-left-2 !right-auto !w-6 !text-[0.8rem]" aria-hidden="true">
+                {index + 1}
+              </span>
+            </span>
             <span className="min-w-0">
               <span
                 className={`block truncate font-semibold ${expanded ? "text-brass" : "text-ivory group-hover:text-brass"}`}
@@ -190,24 +200,32 @@ function BuildRow({
               </span>
             </span>
           </span>
-          <span
-            className={`text-right text-lg font-semibold tabular-nums ${stat.winRate >= 0.5 ? "text-win" : "text-loss"}`}
-          >
-            {pct(stat.winRate)}
+          <span className="text-right">
+            <span className="plaque plaque-lg tabular-nums" data-tone={stat.winRate >= 0.5 ? "win" : "loss"}>
+              {pct(stat.winRate)}
+            </span>
           </span>
           <span className="text-right text-sm text-ivory-dim tabular-nums max-md:order-last max-md:col-span-2 max-md:text-left">
             {t.matchCount(compact(stat.matches), stat.matches === 1)}
           </span>
-          <span className="flex gap-1 max-md:col-span-2" role="img" aria-label={t.keyItems}>
-            {key.map((id) => (
-              <span
-                key={id}
-                title={items[id].name}
-                className="grid size-9 shrink-0 place-items-center border border-brass-dim/60 bg-ox-deep"
-              >
-                <Image src={items[id].image} alt="" width={28} height={28} className="size-7 object-contain" />
-              </span>
-            ))}
+          <span className="flex gap-1.5 max-md:col-span-2" role="img" aria-label={t.keyItems}>
+            {key.map((id) => {
+              // Cada objeto con el color de su tipo, como en la tienda del juego.
+              const color = (items[id].slot && SLOT_VAR[items[id].slot!]) || "var(--brass-dim)";
+              return (
+                <span
+                  key={id}
+                  title={items[id].name}
+                  className="grid size-10 shrink-0 place-items-center border"
+                  style={{
+                    borderColor: `color-mix(in oklab, ${color} 70%, transparent)`,
+                    background: `color-mix(in oklab, ${color} 24%, var(--ox-deep))`,
+                  }}
+                >
+                  <Image src={items[id].image} alt="" width={30} height={30} className="size-[30px] object-contain" />
+                </span>
+              );
+            })}
           </span>
           <span
             aria-hidden="true"
@@ -463,7 +481,15 @@ function SectionHeading({
   minute: number | null;
 }) {
   const t = useT().builds.browser;
-  const title = s.name || t.section(index + 1);
+  const title = (
+    <>
+      {/* Cada sección es una planta: el número dice en qué orden se compra. */}
+      <span className="floor-no !w-6 self-center !text-[0.8rem]" data-lit={index === 0 || undefined} aria-hidden="true">
+        {index + 1}
+      </span>
+      {s.name || t.section(index + 1)}
+    </>
+  );
   const cls = "flex flex-wrap items-baseline gap-x-2 text-xs font-bold uppercase tracking-[0.12em] text-brass";
   const when = minute !== null && (
     <span

@@ -10,7 +10,7 @@ import { MobileNav, NavLinks } from "@/components/NavLinks";
 import { I18nProvider } from "@/i18n/client";
 import { OG_LOCALE, isLocale, locales } from "@/i18n/config";
 import { getMessages } from "@/i18n/server";
-import { CONTACT_EMAIL, GA_ID, SITE_URL, absoluteUrl } from "@/lib/site";
+import { ADSENSE_CLIENT, CONTACT_EMAIL, SITE_URL, absoluteUrl } from "@/lib/site";
 import "../globals.css";
 
 const josefin = Josefin_Sans({
@@ -39,6 +39,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     title: { default: title, template: `%s · ${c.siteName}` },
     description: c.description,
     applicationName: c.siteName,
+    // Verifica la propiedad del sitio en AdSense sin cargar su script.
+    other: { "google-adsense-account": ADSENSE_CLIENT },
     keywords: c.keywords,
     openGraph: { type: "website", siteName: c.siteName, locale: OG_LOCALE[lang], title, description: c.description },
     twitter: { card: "summary_large_image", title, description: c.description },
@@ -142,11 +144,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
                   {c.footer.privacy}
                 </Link>{" "}
                 ·{" "}
-                {GA_ID && (
-                  <>
-                    <CookieSettingsButton className="text-brass underline" /> ·{" "}
-                  </>
-                )}
+                <CookieSettingsButton className="text-brass underline" /> ·{" "}
                 <a href={`mailto:${CONTACT_EMAIL}`} className="text-brass underline">
                   {c.footer.contact}
                 </a>

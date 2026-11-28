@@ -23,6 +23,7 @@ export const tracker = pair(
     searchPlayer: "Busca a un jugador",
     soloEmpty:
       "Escribe un nombre de Steam o un ID de cuenta. Verás su rango, dónde está entre todos los jugadores, su rendimiento, sus héroes y sus últimas partidas.",
+    soloLadder: "Los rangos de Deadlock, de Initiate a Eternus: verás en cuál está el jugador y cuánta gente tiene por debajo.",
     notFound: "No hemos encontrado ese jugador en la API. Prueba con otro nombre o ID.",
     fullProfile: "Perfil completo",
     change: "Cambiar",
@@ -155,6 +156,7 @@ export const tracker = pair(
     searchPlayer: "Look up a player",
     soloEmpty:
       "Type a Steam name or an account ID. You'll see their rank, where they stand among all players, their performance, their heroes and their latest matches.",
+    soloLadder: "Deadlock ranks, from Initiate to Eternus: you will see which one the player is in and how many people are below them.",
     notFound: "We couldn't find that player in the API. Try another name or ID.",
     fullProfile: "Full profile",
     change: "Change",

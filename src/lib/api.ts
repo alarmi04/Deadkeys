@@ -1,9 +1,10 @@
 import { cached } from "@/lib/cache";
 import type { Locale } from "@/i18n/config";
 import { getBlockedSet, hiddenId } from "@/lib/blocklist";
+import { addSpanish, countChanges, parseHeroChanges, verdict, type HeroChange, type PatchHero, type Verdict } from "@/lib/patch-notes";
 
 const API = "https://api.deadlock-api.com";
-const USER_AGENT = "DeadKeys/1.0 (+https://deadkeys.app)";
+export const USER_AGENT = "DeadKeys/1.0 (+https://deadkeys.app)";
 
 export class ApiError extends Error {
   constructor(
@@ -15,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-async function get<T>(path: string, retries = 1): Promise<T> {
+export async function get<T>(path: string, retries = 1): Promise<T> {
   let res: Response;
   try {
     // Sin User-Agent, el firewall de la API (Cloudflare) rechaza algunas rutas cuando se llaman desde un Worker.
@@ -78,19 +79,6 @@ export type ActiveMatch = {
   elapsed: number | null;
   netWorth: [number, number];
   teams: [ActivePlayer[], ActivePlayer[]];
-};
-
-export type Patch = {
-  title: string;
-  date: string;
-  link: string;
-  source: "steam" | "forum";
-  /** Actualización de juego (cambios de balance) o noticia (eventos, temporadas, comunicados). */
-  kind: "update" | "news";
-  /** Primeras líneas del texto, sin formato. Vacío en las entradas del foro. */
-  excerpt: string;
-  /** Imagen de cabecera de la noticia de Steam, si la hay. */
-  image: string | null;
 };
 
 export type Rank = {
@@ -325,54 +313,168 @@ export const getMap = cached("getMap", "days", async (): Promise<GameMap> => {
   return { image: raw.images.minimap, frame: raw.images.frame };
 });
 
-const IMAGE_HOSTS = new Set(["clan.fastly.steamstatic.com", "clan.akamai.steamstatic.com"]);
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+/* ---------- Parches ---------- */
 
-function patchExcerpt(html: string): string {
-  const text = html
-    .replace(/<(br|\/p|\/li|\/div)\s*\/?>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#\d+|\w+);/g, (m, e: string) =>
-      e.startsWith("#") ? String.fromCodePoint(Number(e.slice(1))) : (ENTITIES[e] ?? m),
-    )
-    .replace(/\s+/g, " ")
-    .trim();
-  if (text.length <= 220) return text;
-  return text.slice(0, 220).replace(/\s+\S*$/, "") + "…";
+/** Noticias de Deadlock en Steam (appid 1422450). Traen el texto completo de cada parche desde 2024. */
+const STEAM_NEWS =
+  "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=1422450&feeds=steam_community_announcements&count=200&maxlength=0";
+
+/** Los mismos anuncios traducidos por Valve: la API de noticias no admite idioma, la de eventos de la tienda sí. */
+const STEAM_EVENTS_ES =
+  "https://store.steampowered.com/events/ajaxgetpartnereventspageable/?clan_accountid=0&appid=1422450&offset=0&count=100&l=spanish";
+const STEAM_SPANISH = 5;
+
+type SteamEvent = {
+  rtime32_start_time: number;
+  announcement_body?: { headline: string; body: string; posttime: number; language: number };
+};
+
+async function getSpanishNews(): Promise<SteamEvent[]> {
+  const res = await fetch(STEAM_EVENTS_ES, { headers: { accept: "application/json", "user-agent": USER_AGENT } });
+  if (!res.ok) throw new Error(`Steam Events ${res.status}`);
+  return ((await res.json()) as { events?: SteamEvent[] }).events ?? [];
 }
 
-function patchImage(html: string): string | null {
-  const src = html.match(/<img[^>]+src="([^"]+)"/i)?.[1];
-  if (!src) return null;
-  try {
-    const url = new URL(src);
-    return url.protocol === "https:" && IMAGE_HOSTS.has(url.host) ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-export const getPatches = cached("getPatches", "hours", async (limit: number = 4): Promise<Patch[]> => {
-  type Raw = { title: string; pub_date: string; link: string; source: string; content?: string };
-  const raw = await get<Raw[]>("/v2/patches");
-  return raw
-    .sort((a, b) => b.pub_date.localeCompare(a.pub_date))
-    .slice(0, limit)
-    .map((p) => {
-      const source = p.source === "forum" ? "forum" : "steam";
-      const title = p.title.trim();
-      const content = source === "steam" ? (p.content ?? "") : "";
-      return {
-        title,
-        date: p.pub_date,
-        link: p.link,
-        source,
-        kind: /update|^\d{2}-\d{2}-\d{4}/i.test(title) ? "update" : "news",
-        excerpt: patchExcerpt(content),
-        image: patchImage(content),
-      };
-    });
+/** Nombres de héroe tal y como salen en el juego en español, por id. */
+export const getHeroNamesEs = cached("getHeroNamesEsV2", "days", async (): Promise<Record<number, string>> => {
+  const raw = await get<{ id: number; name: string }[]>("/v1/assets/heroes?language=spanish");
+  // Algunos llegan con espacios duros: ni coinciden con las notas ni pueden partir línea.
+  return Object.fromEntries(raw.map((h) => [h.id, h.name.replace(/\s+/g, " ")]));
 });
+
+/** Nombres de héroe que Valve usó en parches antiguos y que el juego ya no usa. */
+const OLD_NAMES_ES: Record<string, string> = { Látigo: "Lash", Felina: "Calico" };
+
+/**
+ * Parche con cambios de héroes. Sale de las noticias de Steam y no de `/v2/patches`: esa ruta solo da
+ * las 30 últimas entradas, y las del foro llegan recortadas, sin los cambios.
+ */
+export type Patch = {
+  /** Fecha del parche (`2026-11-26`), con sufijo `-2` si hay dos el mismo día. Es la URL de su página. */
+  id: string;
+  title: string;
+  /** Título traducido por Valve, si el parche ya está en español. */
+  titleEs?: string;
+  /** ISO. La del título («Minor Update - 11-26-2026») si la lleva; si no, la de publicación. */
+  date: string;
+  link: string;
+  heroes: PatchHero[];
+};
+
+/** Fecha del título de Valve (MM-DD-AAAA) en ISO a mediodía UTC, para que no cambie de día por la zona horaria. */
+function titleDate(title: string): string | null {
+  const m = /\b(\d{2})-(\d{2})-(\d{4})\b/.exec(title);
+  return m ? `${m[3]}-${m[1]}-${m[2]}T12:00:00.000Z` : null;
+}
+
+/** Todos los parches con cambios de héroes, del más reciente al más antiguo (~250 KB: usar las consultas de abajo). */
+export const getPatches = cached("getPatchesV2", "fiveHours", async (): Promise<Patch[]> => {
+  type Raw = { gid: string; title: string; contents: string; date: number };
+  // Sin la traducción (o sin los nombres en español) los parches salen igual, en inglés.
+  const [res, heroes, spanish, namesEs, items, tips] = await Promise.all([
+    fetch(STEAM_NEWS, { headers: { accept: "application/json", "user-agent": USER_AGENT } }),
+    getHeroes(),
+    getSpanishNews().catch((): SteamEvent[] => []),
+    getHeroNamesEs().catch((): Record<number, string> => ({})),
+    getItems("es").catch((): Item[] => []),
+    getAbilityTips("es").catch((): Record<string, AbilityTip> => ({})),
+  ]);
+  if (!res.ok) throw new Error(`Steam News ${res.status}`);
+  const raw = ((await res.json()) as { appnews?: { newsitems?: Raw[] } }).appnews?.newsitems ?? [];
+
+  const names = [
+    ...heroes.flatMap((h) => {
+      const es = namesEs[h.id] ?? h.name;
+      return [h.name, es, h.name.replace(/^The /, ""), es.replace(/^(El|La) /, "")].map((name) => ({ id: h.id, name }));
+    }),
+    ...Object.entries(OLD_NAMES_ES).flatMap(([name, en]) => {
+      const hero = heroes.find((h) => h.name === en);
+      return hero ? [{ id: hero.id, name }] : [];
+    }),
+  ].filter((n) => /^\p{Lu}/u.test(n.name));
+  // Los objetos conservan el nombre en inglés y sus fichas van traducidas: sirve de diccionario de habilidades.
+  const abilities = new Map(
+    items.flatMap((i): [string, string][] => (tips[i.className] ? [[i.name, tips[i.className].name]] : [])),
+  );
+
+  const patches = raw
+    // Solo actualizaciones: los anuncios de héroes nuevos o eventos nombran héroes sin cambiarlos.
+    .filter((n) => /\bupdate\b/i.test(n.title))
+    .map((n) => {
+      const title = n.title.trim();
+      // El anuncio traducido se identifica por la hora de publicación, que comparten las dos fuentes.
+      const es = spanish.find(
+        (e) =>
+          e.announcement_body?.language === STEAM_SPANISH &&
+          (e.announcement_body.posttime === n.date || e.rtime32_start_time === n.date),
+      )?.announcement_body;
+      const changes = parseHeroChanges(n.contents, heroes);
+      addSpanish(changes, es?.body ?? "", names, abilities);
+      return {
+        id: "",
+        title,
+        titleEs: es?.headline.trim(),
+        date: titleDate(title) ?? new Date(n.date * 1000).toISOString(),
+        link: `https://store.steampowered.com/news/app/1422450/view/${n.gid}`,
+        heroes: changes,
+      };
+    })
+    .filter((p) => p.heroes.length > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Identificadores estables: el más antiguo de un día se queda la fecha sola; los siguientes, -2, -3…
+  const seen = new Map<string, number>();
+  for (const p of patches) {
+    const day = p.date.slice(0, 10);
+    const n = (seen.get(day) ?? 0) + 1;
+    seen.set(day, n);
+    p.id = n === 1 ? day : `${day}-${n}`;
+  }
+  return patches.reverse();
+});
+
+export type PatchSummary = Omit<Patch, "heroes"> & { tally: Record<Verdict, number> };
+
+function summarize(p: Patch): PatchSummary {
+  const tally: Record<Verdict, number> = { buff: 0, nerf: 0, change: 0, fix: 0 };
+  for (const h of p.heroes) tally[verdict(countChanges(h.changes))]++;
+  return { id: p.id, title: p.title, titleEs: p.titleEs, date: p.date, link: p.link, tally };
+}
+
+/** Lista de parches sin los cambios, para el selector. */
+export const getPatchIndex = cached("getPatchIndexV2", "fiveHours", async (): Promise<PatchSummary[]> =>
+  (await getPatches()).map(summarize),
+);
+
+/** Un parche con sus cambios, o null si no existe. */
+export const getPatch = cached("getPatchV2", "fiveHours", async (id: string): Promise<Patch | null> =>
+  (await getPatches()).find((p) => p.id === id) ?? null,
+);
+
+export type LatestPatch = PatchSummary & { heroes: { heroId: number; verdict: Verdict }[] };
+
+/** El último parche, sin los textos de los cambios: la portada solo muestra qué héroes cambian y cómo. */
+export const getLatestPatch = cached("getLatestPatchV2", "fiveHours", async (): Promise<LatestPatch | null> => {
+  const p = (await getPatches())[0];
+  if (!p) return null;
+  return { ...summarize(p), heroes: p.heroes.map((h) => ({ heroId: h.heroId, verdict: verdict(countChanges(h.changes)) })) };
+});
+
+export type HeroPatch = Omit<Patch, "heroes"> & { changes: HeroChange[] };
+
+/** Parches que cambian a un héroe, del más reciente al más antiguo, y fecha del parche más antiguo consultado. */
+export const getHeroPatches = cached(
+  "getHeroPatchesV2",
+  "fiveHours",
+  async (heroId: number): Promise<{ since: string | null; patches: HeroPatch[] }> => {
+    const all = await getPatches();
+    const patches = all.flatMap((p) => {
+      const mine = p.heroes.find((h) => h.heroId === heroId);
+      return mine ? [{ id: p.id, title: p.title, date: p.date, link: p.link, changes: mine.changes }] : [];
+    });
+    return { since: all.at(-1)?.date ?? null, patches };
+  },
+);
 
 export const getMatchesPerDay = cached("getMatchesPerDay", "hours", async (): Promise<number | null> => {
   const raw = await get<{ fetched_matches_per_day?: number }>("/v1/info");
@@ -462,7 +564,8 @@ function toItems(raw: RawItem[], es: RawItem[]): Item[] {
   return raw.map((i) => ({
     id: i.id,
     className: i.class_name,
-    name: i.name,
+    // Los objetos de la tienda usan el nombre del juego en el idioma pedido; las habilidades, el original.
+    name: (i.type === "upgrade" ? esById.get(i.id)?.name.replace(/ /g, " ") : undefined) ?? i.name,
     image: i.shop_image_webp ?? i.shop_image ?? i.image_webp ?? i.image ?? "",
     type: i.type,
     slot: i.item_slot_type ?? null,
@@ -718,7 +821,8 @@ function toTip(a: RawAbility): AbilityTip {
     return text ? [{ cost: TIER_COST[i], text }] : [];
   });
   return {
-    name: a.name,
+    // Algunos nombres traducidos llevan espacios duros y no pueden partir línea en pantallas estrechas.
+    name: a.name.replace(/ /g, " "),
     ultimate: a.ability_type === "ultimate",
     cooldown: cd && cd.n > 0 ? cd.text : null,
     range: rg && rg.n > 0 ? rg.text : null,
@@ -847,29 +951,26 @@ export type BuildDetail = {
 export type BuildItemStat = { itemId: number; matches: number; wins: number; avgBuyTime: number | null };
 
 /** Inicio de la ventana de 7 días, redondeado a la hora para que la caché de la API lo reutilice. */
-function weekAgo(): number {
+export function weekAgo(): number {
   const hour = 3_600;
   return Math.floor(Date.now() / 1000 / hour) * hour - 7 * 86_400;
 }
 
 /** Filtro por rango medio de la partida: badge = rango × 10 + subrango (1–6). */
-function badgeRange(tier: number | null): string {
+export function badgeRange(tier: number | null): string {
   return tier === null ? "" : `&min_average_badge=${tier * 10 + 1}&max_average_badge=${tier * 10 + 6}`;
 }
 
-/** Builds más jugadas en los últimos 7 días, opcionalmente de un héroe y un rango. */
+/** Builds más jugadas en los últimos 7 días, opcionalmente de un héroe. */
 export const getBuildStats = cached("getBuildStats", "hours", async (
   heroId: number | null,
-  tier: number | null,
 ): Promise<{ builds: BuildStat[]; since: number }> => {
   type Raw = { hero_id: number; hero_build_id: number; wins: number; matches: number; players: number };
   const since = weekAgo();
   // Con un héroe entran todas las builds. Sin héroe, la respuesta completa pesa ~10 MB y tarda segundos:
   // solo se muestran las más jugadas, así que se piden las que pasan de unas pocas partidas.
-  const filter = heroId === null ? `&min_matches=${tier === null ? 100 : 10}` : `&hero_ids=${heroId}&min_matches=1`;
-  const raw = await get<Raw[]>(
-    `/v1/analytics/hero-build-stats?min_unix_timestamp=${since}${filter}${badgeRange(tier)}`,
-  );
+  const filter = heroId === null ? "&min_matches=100" : `&hero_ids=${heroId}&min_matches=1`;
+  const raw = await get<Raw[]>(`/v1/analytics/hero-build-stats?min_unix_timestamp=${since}${filter}`);
   const builds = raw
     .filter((r) => r.matches > 0)
     .map((r) => ({
@@ -883,6 +984,60 @@ export const getBuildStats = cached("getBuildStats", "hours", async (
     .sort((a, b) => b.matches - a.matches);
   return { builds, since };
 });
+
+/** Con filtro de rango del autor se examinan las builds más jugadas hasta este tope. */
+const AUTHOR_POOL = 500;
+
+/**
+ * Autor de cada una de las builds más jugadas, en una sola petición: GraphQL admite una consulta por build
+ * (con alias) y devuelve solo el campo pedido. Pedirlas de una en una pasaría del límite de subpeticiones
+ * de Workers (50 por visita), y el listado REST de builds pesa varios MB.
+ */
+const getPoolAuthors = cached("getPoolAuthors", "fiveHours", async (heroId: number | null): Promise<Record<number, number>> => {
+  type Raw = {
+    data?: Record<string, { hero_build: { hero_build_id: number; author_account_id: number } }[]>;
+    errors?: { message: string }[];
+  };
+  const ids = (await getBuildStats(heroId)).builds.slice(0, AUTHOR_POOL).map((b) => b.buildId);
+  if (ids.length === 0) return {};
+  const query = ids
+    .map((id) => `b${id}:hero_builds(where:{build_id:${id},only_latest:true},limit:1){hero_build{hero_build_id author_account_id}}`)
+    .join(" ");
+  const res = await fetch(`${API}/v1/graphql`, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json", "user-agent": USER_AGENT },
+    body: JSON.stringify({ query: `{${query}}` }),
+  });
+  if (!res.ok) throw new ApiError(res.status, "/v1/graphql");
+  const { data, errors } = (await res.json()) as Raw;
+  // Un error de GraphQL llega con estado 200: se lanza para no dejar en caché un resultado incompleto.
+  if (!data || errors?.length) throw new ApiError(res.status, "/v1/graphql", errors?.[0]?.message);
+  return Object.fromEntries(
+    Object.values(data)
+      .flat()
+      .map((r) => [r.hero_build.hero_build_id, r.hero_build.author_account_id]),
+  );
+});
+
+/**
+ * Builds más jugadas cuyo autor tiene ahora ese rango. `pool` es cuántas se han examinado.
+ * Las victorias y partidas son las de todos los jugadores que usan la build, no solo las del autor.
+ */
+export async function getBuildStatsByAuthorRank(
+  heroId: number | null,
+  tier: number | null,
+): Promise<{ builds: BuildStat[]; since: number; pool: number }> {
+  const { builds, since } = await getBuildStats(heroId);
+  if (tier === null) return { builds, since, pool: builds.length };
+  const authors = await getPoolAuthors(heroId);
+  // Ordenados y sin repetir: la lista es la clave de caché de los rangos.
+  const ranks = await getPlayerRanks([...new Set(Object.values(authors))].sort((a, b) => a - b));
+  return {
+    builds: builds.filter((b) => ranks[authors[b.buildId]]?.tier === tier),
+    since,
+    pool: Math.min(AUTHOR_POOL, builds.length),
+  };
+}
 
 /** Última versión publicada de una build. */
 export const getBuild = cached("getBuild", "hours", async (buildId: number): Promise<BuildDetail | null> => {

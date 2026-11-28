@@ -5,7 +5,7 @@ import { Unavailable } from "@/components/Unavailable";
 import {
   type Item,
   type Rank,
-  getBuildStats,
+  getBuildStatsByAuthorRank,
   getBuilds,
   getPlayerNames,
   getPlayerRanks,
@@ -15,9 +15,12 @@ import {
 } from "@/lib/api";
 import { getT } from "@/i18n/server";
 import { getFormat } from "@/i18n/server-format";
+import Link from "@/components/Link";
 
-const PAGE = 20;
-const MAX = 80;
+// Cada build es una subpetición y la ficha ya gasta unas cuantas (Workers gratis admite 50 por visita):
+// aquí se enseñan pocas y el resto se ve en /builds.
+const PAGE = 10;
+const MAX = 20;
 const ROMAN_SUB = ["", "I", "II", "III", "IV", "V", "VI"];
 
 type Filters = { tier: number | null; build: number | null; n: number };
@@ -42,7 +45,7 @@ export async function HeroBuilds({
   const tier = rawTier !== null && rawTier >= 1 && rawTier <= 11 ? rawTier : null;
   const f: Filters = { tier, build: int(sp.build), n: Math.min(MAX, Math.max(PAGE, int(sp.n) ?? PAGE)) };
 
-  const [ranks, stats] = await Promise.all([safe(getRanks()), safe(getBuildStats(hero.id, tier))]);
+  const [ranks, stats] = await Promise.all([safe(getRanks()), safe(getBuildStatsByAuthorRank(hero.id, tier))]);
   const rankOptions = (ranks ?? []).filter((r) => r.tier > 0).sort((a, b) => a.tier - b.tier);
   const rank = rankOptions.find((r) => r.tier === tier) ?? null;
 
@@ -81,14 +84,15 @@ async function Results({
   href,
 }: {
   f: Filters;
-  stats: Awaited<ReturnType<typeof getBuildStats>> | null;
+  stats: Awaited<ReturnType<typeof getBuildStatsByAuthorRank>> | null;
   hero: BrowserHero;
   items: Item[] | null;
   rankName: string | null;
   allRanks: Rank[];
   href: (patch: Partial<Filters>) => string;
 }) {
-  const t = (await getT()).builds;
+  const m = await getT();
+  const t = m.builds;
   const { date, num } = await getFormat();
   if (!stats) {
     return (
@@ -97,14 +101,14 @@ async function Results({
       </div>
     );
   }
-  const scope = rankName ? t.scopeRank(rankName) : t.scopeAll;
   if (stats.builds.length === 0) {
     return (
       <p className="mt-6 max-w-[64ch] text-ivory-dim">
-        {t.heroBuildsNone(hero.name, scope)}
-        {f.tier !== null && (
+        {f.tier === null ? (
+          t.heroBuildsNone(hero.name)
+        ) : (
           <>
-            {" "}{t.tryWith}{" "}
+            {t.noneForRank(num(stats.pool), hero.name, rankName ?? "")}{" "}
             <FilterLink href={href({ tier: null, build: null, n: PAGE })} className="text-brass underline">
               {t.allRanks}
             </FilterLink>
@@ -115,8 +119,8 @@ async function Results({
     );
   }
 
-  // El filtro de rango (rango medio de la partida) ya lo aplica la API, así que solo se piden las builds
-  // que se muestran: en Workers gratis cada visita admite 50 subpeticiones y cada build es una.
+  // Las builds llegan ya filtradas por el rango del autor y solo se pide el detalle de las que se muestran:
+  // en Workers gratis cada visita admite 50 subpeticiones y cada build es una.
   const ids = stats.builds.slice(0, Math.min(MAX, f.n + 1)).map((b) => b.buildId);
   if (f.build !== null && stats.builds.some((b) => b.buildId === f.build)) ids.push(f.build);
   const detailById = await getBuilds(ids);
@@ -155,7 +159,10 @@ async function Results({
   return (
     <>
       <p className="mt-4 text-sm text-ivory-dim">
-        {t.heroBuildsSummary(num(stats.builds.length), date(stats.since), scope)}
+        {f.tier === null
+          ? t.summaryAll(num(stats.builds.length), date(stats.since))
+          : t.summaryRank(num(matching.length), rankName ?? "", num(stats.pool), date(stats.since))}
+        .
       </p>
       <BuildBrowser
         key={`${hero.id}-${f.tier}`}
@@ -171,11 +178,18 @@ async function Results({
         initialId={selected.buildId}
         heroes={{ [hero.id]: hero }}
         items={itemMap}
-        tier={f.tier}
-        rankName={rankName}
+        tier={null}
+        rankName={null}
         moreHref={rest > 0 && f.n < MAX ? href({ n: f.n + PAGE, build: null }) : null}
         moreCount={Math.min(PAGE, rest)}
       />
+      {rest > 0 && f.n >= MAX && (
+        <p className="mt-4 text-sm">
+          <Link href={`/builds?heroe=${hero.id}${f.tier !== null ? `&rango=${f.tier}` : ""}`} className="text-brass underline">
+            {m.heroes.detail.seeBuilds(hero.name)}
+          </Link>
+        </p>
+      )}
     </>
   );
 }

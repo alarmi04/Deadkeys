@@ -33,40 +33,42 @@ export default async function LivePage() {
       ) : active.matches.length === 0 ? (
         <p className="mt-8 text-ivory-dim">{t.none}</p>
       ) : (
-        <ul className="mt-8 border-t border-brass-dim/40">
+        <ul className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {active.matches.map((match) => {
             const [a, b] = match.netWorth;
+            const share = a + b > 0 ? (a / (a + b)) * 100 : 50;
             return (
-              <li key={match.matchId} className="border-b border-brass-dim/40">
-                <Link
-                  href={`/directo/${match.matchId}`}
-                  className="flex flex-wrap items-center gap-x-5 gap-y-2 px-2 py-3 hover:bg-wine/40 focus-visible:bg-wine/40"
-                >
-                  <span className="min-w-24 font-display tracking-[0.06em] text-brass">#{match.matchId}</span>
-                  {/* En pantallas estrechas el segundo equipo baja a su propia línea */}
-                  <span className="flex flex-wrap items-center gap-1">
-                    <span className="flex items-center gap-1">
-                      {match.teams[0].map((p, i) => (
-                        <HeroIcon key={`${p.accountId}-${i}`} hero={byId.get(p.heroId)} size={28} />
+              <li key={match.matchId}>
+                <Link href={`/directo/${match.matchId}`} className="live-card">
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="plaque" data-tone={match.ranked ? undefined : "ghost"}>
+                      {match.ranked ? t.ranked : (match.mode ?? t.otherMode)}
+                    </span>
+                    {match.elapsed !== null && (
+                      <span className="font-display text-2xl font-bold leading-none text-ivory">{duration(match.elapsed)}</span>
+                    )}
+                  </span>
+                  {([0, 1] as const).map((side) => (
+                    <span key={side} className="live-team" data-side={side === 0 ? "amber" : "sapphire"}>
+                      {match.teams[side].map((p, i) => (
+                        <HeroIcon key={`${p.accountId}-${i}`} hero={byId.get(p.heroId)} size={40} />
                       ))}
                     </span>
-                    <span className="mx-1 text-xs text-ivory-dim">vs</span>
-                    <span className="flex items-center gap-1">
-                      {match.teams[1].map((p, i) => (
-                        <HeroIcon key={`${p.accountId}-${i}`} hero={byId.get(p.heroId)} size={28} />
-                      ))}
+                  ))}
+                  <span className="block">
+                    <span className="live-bar" aria-hidden="true">
+                      <span style={{ width: `${share}%` }} />
+                    </span>
+                    <span className="mt-1.5 flex justify-between text-sm font-semibold">
+                      <span className="text-pa">{souls(a)}</span>
+                      <span className="text-pb">{souls(b)}</span>
                     </span>
                   </span>
-                  <span className="ml-auto flex flex-wrap items-center gap-x-5 text-xs uppercase tracking-[0.1em] text-ivory-dim">
-                    <span>{match.ranked ? t.ranked : (match.mode ?? t.otherMode)}</span>
-                    <span>{match.region ? m.common.regions[match.region] : "—"}</span>
-                    {match.elapsed !== null && <span>{duration(match.elapsed)}</span>}
+                  <span className="mt-auto flex flex-wrap justify-between gap-x-4 border-t border-brass-dim/50 pt-2.5 text-xs uppercase tracking-[0.1em] text-ivory-dim">
                     <span>
-                      {souls(a)} · {souls(b)}
+                      {match.region ? m.common.regions[match.region] : "—"} · #{match.matchId}
                     </span>
-                    <span>
-                      {t.spectators(match.spectators)}
-                    </span>
+                    <span>{t.spectators(match.spectators)}</span>
                   </span>
                 </Link>
               </li>

@@ -13,18 +13,6 @@ export type Tool = {
   children?: { href: string; label: string }[];
 };
 
-/** Tier list: tiene su propio desplegable en el menú global, no está entre las herramientas. */
-export function tierlistMenu(t: NavMessages) {
-  return {
-    href: "/herramientas/tierlist",
-    label: t.common.nav.tierlist,
-    items: [
-      { href: "/herramientas/tierlist", label: t.common.nav.tierlistByRank },
-      { href: "/herramientas/tierlist/mia", label: t.common.nav.tierlistMine },
-    ],
-  };
-}
-
 /** Builds: desplegable propio con las builds de la comunidad y el enfrentamiento entre dos héroes. */
 export function buildsMenu(t: NavMessages) {
   return {
@@ -40,6 +28,18 @@ export function buildsMenu(t: NavMessages) {
 export function tools(t: NavMessages): Tool[] {
   const x = t.common.tools;
   return [
+    {
+      icon: "list",
+      href: "/herramientas/tierlist",
+      ...x.tierlist,
+      children: [
+        { href: "/herramientas/tierlist", label: t.common.nav.tierlistByRank },
+        { href: "/herramientas/tierlist/mia", label: t.common.nav.tierlistMine },
+      ],
+    },
+    { icon: "swords", href: "/herramientas/lineas", ...x.lanes },
+    { icon: "target", href: "/herramientas/mira", ...x.crosshair },
+    { icon: "clock", href: "/herramientas/plan", ...x.plan },
     { icon: "map", href: "/herramientas/mapa", ...x.map },
     { icon: "radio", href: "/directo", ...x.live },
     { icon: "trophy", href: "/competitivo", ...x.competitive },

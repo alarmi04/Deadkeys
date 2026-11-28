@@ -1,4 +1,5 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
+import memoryQueue from "@opennextjs/cloudflare/overrides/queue/memory-queue";
 import { withRegionalCache } from "@opennextjs/cloudflare/overrides/incremental-cache/regional-cache";
 import staticAssetsCache from "@opennextjs/cloudflare/overrides/incremental-cache/static-assets-incremental-cache";
 
@@ -26,4 +27,7 @@ export default defineCloudflareConfig({
     // No volver a leer de los static assets en cada acierto: el prerenderizado no cambia hasta el próximo deploy.
     shouldLazilyUpdateOnCacheHit: false,
   }),
+  // Lanza la regeneración de las páginas prerenderizadas caducadas (usa WORKER_SELF_REFERENCE).
+  // Sin cola, Next las sirve caducadas para siempre.
+  queue: memoryQueue,
 });

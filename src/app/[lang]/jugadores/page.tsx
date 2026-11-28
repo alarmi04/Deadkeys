@@ -20,7 +20,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/[lang]/ju
   const t = (await getT()).players.search;
   return (
     <main className="mx-auto max-w-[1320px] px-4 sm:px-8">
-      <h1 className="mt-10 font-display text-[clamp(2rem,1.4rem+2vw,2.8rem)] tracking-[0.12em] text-brass">
+      <h1 className="mt-10 text-center font-display text-[clamp(2rem,1.4rem+2vw,2.8rem)] tracking-[0.12em] text-brass">
         {t.title.toUpperCase()}
       </h1>
       <Suspense fallback={<ResultsSkeleton />}>
@@ -60,24 +60,28 @@ async function Results({ searchParams }: { searchParams: PageProps<"/[lang]/juga
     } else {
       body = (
         <>
-          <p className="mt-8 text-sm text-ivory-dim">
+          <p className="mt-8 text-center text-sm text-ivory-dim">
             {t.results(players.length, q)}
           </p>
-          <ul className="mt-4 grid gap-x-10 md:grid-cols-2">
+          <ul className="keyboard mt-6" data-size="sm">
             {players.map((p) => (
-              <li key={p.accountId} className="border-b border-brass-dim/40">
-                <Link
-                  href={`/jugadores/${p.accountId}`}
-                  className="group flex items-center gap-4 py-3 no-underline transition-colors hover:bg-wine/50"
-                >
-                  <Image src={p.avatar} alt="" width={48} height={48} className="border border-brass-dim" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-lg font-semibold text-ivory group-hover:text-brass">{p.name}</span>
-                    <span className="block text-sm text-ivory-dim">
+              <li key={p.accountId}>
+                <Link href={`/jugadores/${p.accountId}`} className="keytag h-full">
+                  <span className="keytag-art !aspect-square">
+                    {/* El avatar de Steam es pequeño: se pide el grande si la búsqueda lo trae. */}
+                    <Image src={p.avatar.replace("_medium.", "_full.")} alt="" fill sizes="180px" className="object-cover" />
+                  </span>
+                  <span className="keytag-body">
+                    <span className="keytag-title">{p.name}</span>
+                    <span className="keytag-text">
                       ID {p.accountId}
                       {p.country && ` · ${p.country}`}
-                      {p.matchesLast30d != null && ` · ${t.matches30(p.matchesLast30d)}`}
                     </span>
+                    {p.matchesLast30d != null && (
+                      <span className="keytag-foot">
+                        <span className="plaque" data-tone="ghost">{t.matches30(p.matchesLast30d)}</span>
+                      </span>
+                    )}
                   </span>
                 </Link>
               </li>
@@ -90,7 +94,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/[lang]/juga
 
   return (
     <>
-      <div className="mt-6 max-w-[720px]">
+      <div className="mx-auto mt-6 max-w-[720px]">
         <SearchForm defaultValue={q} size="md" />
       </div>
       {body}

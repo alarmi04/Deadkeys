@@ -73,7 +73,7 @@ export function RecentPlayers({
   return (
     <div className="mt-4">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ivory-dim">{t.title}</p>
-      <ul className="mt-2 flex flex-wrap gap-2">
+      <ul className="recent-list mt-2 flex flex-wrap gap-2">
         {recents.map((r) => (
           <li key={r.id}>
             <Link

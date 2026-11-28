@@ -15,6 +15,8 @@ type Opts = {
 /** Metadatos completos de una página: canonical, hreflang, Open Graph y Twitter en el idioma de la ruta. */
 export function pageMeta({ lang, path, title, description, images, noindex }: Opts): Metadata {
   const url = localePath(lang, path);
+  // El openGraph de una página sustituye al heredado, así que la imagen por defecto se pone aquí.
+  const ogImages = images?.length ? images : [{ url: `/${lang}/opengraph-image`, width: 1200, height: 630, alt: title }];
   return {
     title,
     description,
@@ -26,13 +28,13 @@ export function pageMeta({ lang, path, title, description, images, noindex }: Op
       url,
       locale: OG_LOCALE[lang],
       alternateLocale: locales.filter((l) => l !== lang).map((l) => OG_LOCALE[l]),
-      images,
+      images: ogImages,
     },
     twitter: {
-      card: images?.length ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title,
       description,
-      images: images?.map((i) => i.url),
+      images: ogImages.map((i) => i.url),
     },
     robots: noindex ? { index: false, follow: false } : undefined,
   };

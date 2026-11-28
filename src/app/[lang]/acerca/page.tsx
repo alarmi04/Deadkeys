@@ -22,11 +22,11 @@ export default async function AboutPage() {
   return (
     <LegalPage
       title="Acerca de DeadKeys"
-      intro="Un proyecto de fans, gratuito y sin ánimo de lucro, que convierte datos públicos de Deadlock en páginas legibles."
+      intro="Un proyecto de fans, gratuito, que convierte datos públicos de Deadlock en páginas legibles."
     >
       <LegalSection title="Quién está detrás">
         <p>
-          DeadKeys es un proyecto personal, no comercial y sin publicidad ni cuentas de usuario. Para cualquier consulta,
+          DeadKeys es un proyecto personal, sin cuentas de usuario, que muestra publicidad de Google AdSense. Para cualquier consulta,
           corrección o petición de retirada de contenido escribe a{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} className={A}>
             {CONTACT_EMAIL}

@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { HeroIcon } from "@/components/HeroIcon";
 import { JsonLd } from "@/components/JsonLd";
 import type { Messages } from "@/i18n/messages";
 import { Unavailable } from "@/components/Unavailable";
@@ -22,6 +21,7 @@ import {
   getItemsByHero,
   safe,
 } from "@/lib/api";
+import { heroArtStyle } from "@/lib/hero-art";
 import { isLocale, localePath } from "@/i18n/config";
 import { getMessages, getT } from "@/i18n/server";
 import { getFormat } from "@/i18n/server-format";
@@ -331,31 +331,27 @@ async function HeroList({
     .sort((a, b) => b.share - a.share)
     .slice(0, 8);
   if (list.length === 0) return <p className="mt-4 text-ivory-dim">{t.noHeroData}</p>;
-  const top = list[0].share;
   return (
     <>
       <p className="mt-3 text-sm text-ivory-dim">
         {t.topHeroesHint}
       </p>
-      <ol className="mt-4 divide-y divide-brass-dim/30 border-y border-brass-dim/40">
-        {list.map((r) => (
+      <ol className="keyboard mt-6 lg:!grid-cols-4" data-size="sm">
+        {list.map((r, i) => (
           <li key={r.hero.id}>
-            <Link
-              href={`/heroes/${r.hero.id}`}
-              className="grid grid-cols-[2.5rem_8rem_minmax(0,1fr)_4.5rem] items-center gap-x-4 px-2 py-2 no-underline hover:bg-wine/40 sm:grid-cols-[2.5rem_10rem_minmax(0,1fr)_5rem_5rem]"
-            >
-              <HeroIcon hero={r.hero} size={40} />
-              <span className="truncate font-semibold text-ivory">{r.hero.name}</span>
-              <span className="hidden h-2 bg-wine/60 sm:block" aria-hidden="true">
-                <span className="block h-full bg-brass" style={{ width: `${(r.share / top) * 100}%` }} />
+            <Link href={`/heroes/${r.hero.id}`} className="keytag h-full">
+              <span className="keytag-no" aria-hidden="true">{i + 1}</span>
+              <span className="keytag-art hero-art-box !aspect-[4/3]">
+                {r.hero.card && (
+                  <Image src={r.hero.card} alt="" fill sizes="200px" className="hero-art" style={heroArtStyle(r.hero.id)} />
+                )}
               </span>
-              <span className="text-right text-ivory">
-                {pct(r.share, 0)}
-                <span className="sr-only">{t.ofTheirMatches}</span>
-              </span>
-              <span className={`text-right ${r.winRate >= 0.5 ? "text-win" : "text-loss"}`}>
-                {pct(r.winRate)}
-                <span className="sr-only">{t.ofWins}</span>
+              <span className="keytag-body">
+                <span className="keytag-title">{r.hero.name}</span>
+                <span className={`keytag-text ${r.winRate >= 0.5 ? "!text-win" : "!text-loss"}`}>{t.heroWins(pct(r.winRate))}</span>
+                <span className="keytag-foot">
+                  <span className="plaque" data-tone={i === 0 ? undefined : "ghost"}>{t.heroBuys(pct(r.share, 0))}</span>
+                </span>
               </span>
             </Link>
           </li>
@@ -452,20 +448,22 @@ async function CounterColumn({
       <h3 className={`text-sm font-semibold tracking-[0.16em] uppercase ${tone === "win" ? "text-win" : "text-loss"}`}>
         {title}
       </h3>
-      <ul className="mt-3 divide-y divide-brass-dim/30 border-y border-brass-dim/40">
+      <ul className="keyboard mt-5" data-size="xs">
         {rows.map((r) => (
           <li key={r.hero.id}>
-            <Link
-              href={`/heroes/${r.hero.id}`}
-              className="grid grid-cols-[2.25rem_minmax(0,1fr)_auto_auto] items-center gap-x-3 px-2 py-2 no-underline hover:bg-wine/40"
-              title={t.counterTitle(hint, r.hero.name, num(r.matches))}
-            >
-              <HeroIcon hero={r.hero} size={36} />
-              <span className="truncate font-semibold text-ivory">{r.hero.name}</span>
-              <span className="text-sm text-ivory-dim">{pct(r.winRate)}</span>
-              <span className={`w-16 text-right font-semibold ${tone === "win" ? "text-win" : "text-loss"}`}>
-                {r.delta > 0 ? "+" : "−"}
-                {num(Math.abs(r.delta * 100), 1)} {t.pt}
+            <Link href={`/heroes/${r.hero.id}`} className="keytag h-full" title={t.counterTitle(hint, r.hero.name, num(r.matches))}>
+              <span className="keytag-art hero-art-box !aspect-square">
+                {r.hero.card && <Image src={r.hero.card} alt="" fill sizes="160px" className="hero-art" style={heroArtStyle(r.hero.id)} />}
+              </span>
+              <span className="keytag-body items-center !px-1.5 text-center">
+                <span className="keytag-title text-sm">{r.hero.name}</span>
+                <span className="keytag-text">{t.heroWins(pct(r.winRate))}</span>
+                <span className="keytag-foot">
+                  <span className="plaque" data-tone={tone}>
+                    {r.delta > 0 ? "+" : "−"}
+                    {num(Math.abs(r.delta * 100), 1)} {t.pt}
+                  </span>
+                </span>
               </span>
             </Link>
           </li>

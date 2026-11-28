@@ -22,7 +22,7 @@ En el dashboard, Workers & Pages → `deadkeys` → Settings → Build:
 ## Archivos
 
 - [wrangler.jsonc](wrangler.jsonc): Worker, flags de compatibilidad, assets, autorreferencia y rate limits.
-- [open-next.config.ts](open-next.config.ts): caché incremental de Next en la Cache API de Workers, con el prerenderizado servido desde los static assets. Sin KV.
+- [open-next.config.ts](open-next.config.ts): caché incremental de Next en la Cache API de Workers, con el prerenderizado servido desde los static assets y cola de revalidación en memoria. Sin KV.
 - [src/lib/cache.ts](src/lib/cache.ts): helper `cached()` para cachear datos.
 - Scripts de `package.json`:
   - `cf:build`: compila para Workers.
@@ -50,12 +50,14 @@ Para cachear datos se usa `cached()` de `@/lib/cache`, que envuelve `unstable_ca
 
 ```ts
 export const getAlgo = cached("getAlgo", "hours", async (id: number): Promise<Algo> => { ... });
-// "minutes" = 60 s, "hours" = 1 h, "days" = 1 día. Tags opcionales como 4.º argumento.
+// "minutes" = 60 s, "hours" = 1 h, "fiveHours" = 5 h, "days" = 1 día. Tags opcionales como 4.º argumento.
 ```
 
 - La clave es el nombre más los argumentos. Los argumentos y el resultado deben ser **serializables a JSON**: nada de `Map`, `Set` ni `Date`. Ejemplo: `getBlockedSet()` cachea un `number[]` y construye el `Set` fuera.
 - Se cachea el **resultado procesado**, no la respuesta cruda de la API. Algunas respuestas pesan casi 2 MB.
 - La caché vive en la **Cache API** de Workers: es gratis y no tiene límite de escrituras, pero es de cada centro de datos y se vacía en cada deploy, porque la clave incluye el buildId.
+
+Las páginas prerenderizadas se regeneran gracias a `queue: memoryQueue` en [open-next.config.ts](open-next.config.ts). Sin ella se quedan como en el último deploy. Su periodo es el menor de los `cached()` que usan (parches: 5 h). Como lo regenerado solo vive en la Cache API, al expirar la entrada la primera visita puede ver otra vez la versión del build mientras se regenera.
 
 ### 3. Todo `fetch` a la API de Deadlock lleva `User-Agent`
 
@@ -91,7 +93,8 @@ Van en Settings → Variables and secrets.
 | Variable | Notas |
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | URL pública, `https://deadkeys.app`. Las `NEXT_PUBLIC_*` se incrustan en el build: hay que ponerlas como variables de build y redesplegar. |
-| `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_GA_ID` | Igual que en `.env.local`. |
+| `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_GA_ID` | Opcionales: sin ellas se usan los valores por defecto de `src/lib/site.ts`. |
+| `NEXT_PUBLIC_ADSENSE_SLOT` | ID del bloque de anuncios de la portada. Variable de build. |
 | `BLOCKED_ACCOUNT_IDS` | IDs bloqueados, separados por coma. Es la única forma de bloquear en producción. |
 | `ADMIN_PASSWORD`, `ADMIN_SECRET` | Opcionales. Sin Redis, el panel admin no guarda nada. |
 | `UPSTASH_REDIS_REST_URL` / `_TOKEN` | **No configuradas** a propósito: no se quieren servicios extra. |
@@ -102,6 +105,7 @@ Sin Redis, la lista de bloqueados del panel admin, el rate-limit y las sesiones 
 
 - Las páginas que leen `searchParams` (inicio, héroes, objetos, tier list, builds, enfrentamiento, tracker) se renderizan en cada petición. Sus datos vienen de la caché. Sin Cache Components no hay esqueleto estático (PPR).
 - Prerenderizadas: acerca, privacidad, competitivo, directo, mapa, parches, herramientas y sitemap.
+- El **plan gratis** admite **100 000 peticiones al Worker al día** (se reinicia a las 00:00 UTC). Los archivos de `/_next/static` y `public/` se sirven como static assets y no cuentan. Por eso `images.unoptimized: true` en `next.config.ts`: con `/_next/image` cada imagen era una petición al Worker, sin optimizar (no hay binding `IMAGES`) y sin `Cache-Control`. No hay que quitarlo.
 - El **plan gratis** de Workers permite 10 ms de CPU por petición, y algunas páginas gastan entre 20 y 35 ms. Si aparecen errores **1102** (*CPU limit exceeded*), la solución es Workers Paid (5 $/mes).
 - El Worker pesa unos 2,5 MB comprimido. El límite gratis es 3 MB.
 - El **plan gratis** admite **50 subpeticiones** (`fetch` salientes) por visita. Las que pasan del límite fallan, `safe()` se traga el error y la página sale vacía sin dar error. En local no hay límite, así que no se nota. Ejemplo: `getBuilds()` hace un `fetch` por build. Hay que pedir solo las que se muestran (unas 30) y filtrar con parámetros de la API, no trayendo cientos de builds para filtrarlas en el servidor.
@@ -112,6 +116,7 @@ Sin Redis, la lista de bloqueados del panel admin, el rate-limit y las sesiones 
 |---|---|
 | Error 1101 / *"Worker's code had hung"* | Se ha reintroducido Cache Components, o falta el flag `no_handle_cross_request_promise_resolution`. |
 | Perfil de jugador → "no encontrado"; búsqueda → 502 | Falta el `User-Agent` en las llamadas a `/v1/players/*`. Busca `fallida` en Observability: el log incluye el código HTTP. |
+| Una página prerenderizada no se actualiza (`x-nextjs-cache: STALE` siempre) | Falta `queue` en `open-next.config.ts`, o falla la revalidación (busca `Revalidation failed` en Observability). |
 | *"Could not find compiled Open Next config"* | El build command no es `npx opennextjs-cloudflare build`. |
 | *"free usage limit for this operation for today [code: 10048]"* | Se ha vuelto a usar KV para la caché, que tiene un límite de 1000 escrituras al día. |
 | Error 1102 | Límite de CPU del plan gratis. |

@@ -1,4 +1,3 @@
-import { BoltIcon, BarsIcon, ChestIcon, HammerIcon, BookIcon } from "@/components/Icons";
 import { LoadingState } from "@/components/Spinner";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -8,6 +7,12 @@ import { Suspense } from "react";
 import { AbilityList } from "@/components/AbilityList";
 import { Dial } from "@/components/Dial";
 import { HeroBuilds } from "@/components/HeroBuilds";
+import { AbilityPlanView, ItemPairs, PaceTable } from "@/components/HeroInsights";
+import { HeroPatchChanges } from "@/components/HeroPatchChanges";
+import { HeroSummary } from "@/components/HeroSummary";
+import { Term } from "@/components/Term";
+import { Verdict } from "@/components/Verdict";
+import { type HeroTab, HeroTabs } from "@/components/HeroTabs";
 import { Unavailable } from "@/components/Unavailable";
 import {
   type Item,
@@ -19,22 +24,16 @@ import {
   getHeroStats,
   getHeroes,
   getItems,
+  getHeroPatches,
   safe,
 } from "@/lib/api";
+import { type Synergy, getAbilityPlan, getHeroPace, getHeroSynergies, getItemPairs } from "@/lib/hero-insights";
 import { JsonLd } from "@/components/JsonLd";
 import { isLocale, localePath } from "@/i18n/config";
 import { getMessages, getT } from "@/i18n/server";
 import { getFormat } from "@/i18n/server-format";
 import { pageMeta } from "@/lib/seo";
 import { absoluteUrl, breadcrumbLd, clip } from "@/lib/site";
-
-/** Se generan al compilar todos los héroes jugables; el resto se genera en la primera visita y queda en caché. */
-export async function generateStaticParams(): Promise<{ id: string }[]> {
-  const heroes = await safe(getHeroes());
-  const ids = (heroes ?? []).filter((h) => h.playable).map((h) => ({ id: String(h.id) }));
-  // Con Cache Components hace falta al menos uno: si la API no responde al compilar, se generan en la primera visita.
-  return ids.length > 0 ? ids : [{ id: "1" }];
-}
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/heroes/[id]">): Promise<Metadata> {
   const { lang, id } = await params;
@@ -66,16 +65,13 @@ export default async function HeroPage({ params, searchParams }: PageProps<"/[la
   );
 }
 
-/**
- * La ficha solo depende del héroe (`params`): se genera estática y se sirve desde caché.
- * Los filtros de builds (`searchParams`) solo los lee HeroBuilds, dentro de su propio Suspense,
- * para que la ficha no espere a las builds ni se vuelva dinámica por ellas.
- */
+/** Se renderiza en cada visita (sin `generateStaticParams`); todos sus datos salen de la caché. */
 async function HeroView({
   params,
   searchParams,
 }: {
   params: PageProps<"/[lang]/heroes/[id]">["params"];
+  // Filtros de builds: solo los lee HeroBuilds, dentro de su propio Suspense, para no retrasar la ficha.
   searchParams: PageProps<"/[lang]/heroes/[id]">["searchParams"];
 }) {
   const m = await getT();
@@ -85,13 +81,18 @@ async function HeroView({
   const heroId = Number(id);
   if (!Number.isInteger(heroId) || heroId <= 0) notFound();
 
-  const [detail, heroStats, heroes, items, tips, matchups] = await Promise.all([
+  const [detail, heroStats, heroes, items, tips, matchups, synergies, plan, pairs, pace, patches] = await Promise.all([
     safe(getHeroDetail(heroId, m.lang)),
     safe(getHeroStats()),
     safe(getHeroes()),
     safe(getItems(m.lang)),
     safe(getAbilityTips(m.lang)),
     safe(getHeroMatchups(heroId)),
+    safe(getHeroSynergies(heroId)),
+    safe(getAbilityPlan(heroId)),
+    safe(getItemPairs(heroId)),
+    safe(getHeroPace(heroId)),
+    safe(getHeroPatches(heroId)),
   ]);
   if (detail === null && heroes && !heroes.some((h) => h.id === heroId)) notFound();
   if (!detail) {
@@ -102,8 +103,9 @@ async function HeroView({
     );
   }
 
+  const g = m.common.glossary;
   const hero = heroes?.find((h) => h.id === heroId);
-  const stat = heroStats?.stats.find((s) => s.heroId === heroId);
+  const stat =heroStats?.stats.find((s) => s.heroId === heroId);
   const rank = stat && heroStats ? heroStats.stats.findIndex((s) => s.heroId === heroId) + 1 : null;
   const itemById = new Map((items ?? []).map((i) => [i.id, i]));
   const abilities = detail.abilityClasses
@@ -111,6 +113,100 @@ async function HeroView({
     .filter((i): i is Item => !!i);
   const accent = detail.color ?? "var(--brass)";
   const heroById = new Map((heroes ?? []).map((h) => [h.id, h]));
+  const abilityList = abilities.map((a) => ({ id: a.id, name: tips?.[a.className]?.name ?? a.name, image: a.image, tip: tips?.[a.className] ?? null }));
+  const baseStats = detail.stats.filter((s) => t.statLabels[s.key]);
+  const lore = detail.lore
+    .split(/<br\s*\/?>/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const tabs: HeroTab[] = [
+    {
+      id: "habilidades",
+      label: t.tabs.abilities,
+      content: (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-y-14">
+          {abilityList.length > 0 && <AbilityList named color={accent} abilities={abilityList} />}
+          {plan ? <AbilityPlanView plan={plan} abilities={abilityList} color={accent} /> : <Unavailable what={t.plan.what} />}
+        </div>
+      ),
+    },
+    {
+      id: "builds",
+      label: t.tabs.builds,
+      content: (
+        <section aria-labelledby="builds-titulo">
+          <h2 id="builds-titulo" className="hero-heading">{t.builds}</h2>
+          <p className="mt-2 max-w-[64ch] text-sm text-ivory-dim">{t.buildsIntro(detail.name)}</p>
+          <Suspense fallback={<LoadingState label={m.builds.loading} className="mt-6" />}>
+            <HeroBuilds hero={{ id: heroId, name: detail.name, small: hero?.small ?? "" }} items={items} searchParams={searchParams} />
+          </Suspense>
+        </section>
+      ),
+    },
+    {
+      id: "objetos",
+      label: t.tabs.items,
+      content: (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-y-14">
+          <section aria-labelledby="usados">
+            <h2 id="usados" className="hero-heading">{t.items}</h2>
+            <p className="mt-2 text-sm text-ivory-dim">{t.itemsHint}</p>
+            <div className="mt-6 grid gap-y-10">
+              <Phase title={t.early} list={detail.popular.early} itemById={itemById} />
+              <Phase title={t.mid} list={detail.popular.mid} itemById={itemById} />
+              <Phase title={t.late} list={detail.popular.late} itemById={itemById} />
+            </div>
+          </section>
+          {pairs ? <ItemPairs pairs={pairs} itemById={itemById} /> : <Unavailable what={t.pairs.what} />}
+        </div>
+      ),
+    },
+    {
+      id: "rendimiento",
+      label: t.tabs.pace,
+      content: (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-y-14">
+          {pace ? <PaceTable rows={pace} heroName={detail.name} /> : <Unavailable what={t.pace.what} />}
+          {baseStats.length > 0 && (
+            <section aria-labelledby="base">
+              <h2 id="base" className="hero-heading">{t.baseStats}</h2>
+              <dl className="mt-4 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
+                {baseStats.map((s) => (
+                  <div key={s.key} className="flex justify-between gap-4 border-b border-brass-dim/40 py-2.5">
+                    <dt className="text-ivory-dim">{t.statLabels[s.key]}</dt>
+                    <dd className="font-semibold">{num(s.value, Number.isInteger(s.value) ? 0 : 1)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </div>
+      ),
+    },
+  ];
+  tabs.push({
+    id: "cambios",
+    label: t.tabs.changes,
+    content: patches ? (
+      <HeroPatchChanges name={detail.name} history={patches} lang={m.lang} t={t.changes} tp={m.patches.heroes} />
+    ) : (
+      <Unavailable what={t.changes.what} />
+    ),
+  });
+  if (lore.length > 0) {
+    tabs.push({
+      id: "historia",
+      label: t.tabs.lore,
+      content: (
+        <div className="max-w-[70ch] space-y-4 text-ivory-dim">
+          {lore.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
+      ),
+    });
+  }
 
   return (
     <>
@@ -163,112 +259,110 @@ async function HeroView({
           {detail.playstyle && <p className="mt-5 max-w-[62ch] text-ivory-dim">{detail.playstyle}</p>}
           {stat && (
             <div className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-4">
-              <Dial value={stat.winRate} label={m.common.heroCard.winsLabel(detail.name, pct(stat.winRate))} />
+              <div className="flex flex-col items-center gap-1.5">
+                <Dial value={stat.winRate} label={m.common.heroCard.winsLabel(detail.name, pct(stat.winRate))} />
+                <Term tip={g.winRate} className="text-[0.7rem] uppercase tracking-[0.12em] text-ivory-dim">
+                  {m.common.heroCard.wins}
+                </Term>
+                <Verdict winRate={stat.winRate} labels={m.common.verdict} />
+              </div>
               <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-                <Fact label={t.pick} value={pct(stat.pickRate)} />
-                <Fact label={t.rankByWins} value={rank ? t.rankOf(rank, heroStats!.stats.length) : "—"} />
-                <Fact label={t.kda} value={`${num(stat.kills, 1)} / ${num(stat.deaths, 1)} / ${num(stat.assists, 1)}`} />
-                <Fact label={t.matches30} value={compact(stat.matches)} />
+                <Fact label={<Term tip={g.pickRate}>{t.pick}</Term>} value={pct(stat.pickRate)} />
+                <Fact label={<Term tip={g.rank}>{t.rankByWins}</Term>} value={rank ? t.rankOf(rank, heroStats!.stats.length) : "—"} />
+                <Fact label={<Term tip={g.kda}>{t.kda}</Term>} value={`${num(stat.kills, 1)} / ${num(stat.deaths, 1)} / ${num(stat.assists, 1)}`} />
+                <Fact label={<Term tip={g.matches}>{t.matches30}</Term>} value={compact(stat.matches)} />
               </dl>
             </div>
           )}
-          {matchups && (matchups.strong.length > 0 || matchups.weak.length > 0) && (
-            <div className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2">
-              <Matchups title={t.goodVs} tone="win" list={matchups.strong} heroes={heroById} />
-              <Matchups title={t.badVs} tone="loss" list={matchups.weak} heroes={heroById} />
-            </div>
-          )}
         </div>
-      </section>
-
-      {abilities.length > 0 && (
-        <section className="mt-16" aria-labelledby="habilidades">
-          <h2 id="habilidades" className="section-title"><BoltIcon />{t.abilities}</h2>
-          <div className="mt-8">
-            <AbilityList
-              named
-              color={accent}
-              abilities={abilities.map((a) => ({ name: tips?.[a.className]?.name ?? a.name, image: a.image, tip: tips?.[a.className] ?? null }))}
-            />
+        {((matchups && (matchups.strong.length > 0 || matchups.weak.length > 0)) || (synergies && synergies.length > 0)) && (
+          <div className="flex flex-wrap gap-x-14 gap-y-5 border-t border-brass-dim/60 pt-6 md:col-span-2">
+            {synergies && <Synergies title={<Term tip={g.synergy}>{t.synergy}</Term>} list={synergies} heroes={heroById} />}
+            {matchups && <Matchups title={<Term tip={g.goodVs}>{t.goodVs}</Term>} tone="win" list={matchups.strong} heroes={heroById} />}
+            {matchups && <Matchups title={<Term tip={g.badVs}>{t.badVs}</Term>} tone="loss" list={matchups.weak} heroes={heroById} />}
           </div>
-        </section>
-      )}
-
-      <div className="mt-16 grid gap-x-12 gap-y-16 lg:grid-cols-[1fr_2fr]">
-        {detail.stats.some((s) => t.statLabels[s.key]) && (
-          <section aria-labelledby="base">
-            <h2 id="base" className="section-title"><BarsIcon />{t.baseStats}</h2>
-            <dl className="mt-6">
-              {detail.stats
-                .filter((s) => t.statLabels[s.key])
-                .map((s) => (
-                  <div key={s.key} className="flex justify-between gap-4 border-b border-brass-dim/40 py-2.5">
-                    <dt className="text-ivory-dim">{t.statLabels[s.key]}</dt>
-                    <dd className="font-semibold">{num(s.value, Number.isInteger(s.value) ? 0 : 1)}</dd>
-                  </div>
-                ))}
-            </dl>
-          </section>
         )}
-
-        <section aria-labelledby="objetos">
-          <h2 id="objetos" className="section-title"><ChestIcon />{t.items}</h2>
-          <p className="mt-3 text-sm text-ivory-dim">{t.itemsHint}</p>
-          <div className="mt-4 grid gap-x-8 gap-y-8 md:grid-cols-3">
-            <Phase title={t.early} list={detail.popular.early} itemById={itemById} />
-            <Phase title={t.mid} list={detail.popular.mid} itemById={itemById} />
-            <Phase title={t.late} list={detail.popular.late} itemById={itemById} />
-          </div>
-        </section>
-      </div>
-
-      <section className="mt-16" aria-labelledby="builds">
-        <h2 id="builds" className="section-title"><HammerIcon />{t.builds}</h2>
-        <p className="mt-3 max-w-[64ch] text-sm text-ivory-dim">
-          {t.buildsIntro(detail.name)}
-        </p>
-        <Suspense fallback={<LoadingState label={m.builds.loading} className="mt-6" />}>
-          <HeroBuilds
-            hero={{ id: heroId, name: detail.name, small: hero?.small ?? "" }}
-            items={items}
-            searchParams={searchParams}
-          />
-        </Suspense>
       </section>
 
-      {detail.lore && (
-        <section className="mt-16 max-w-[70ch]" aria-labelledby="historia">
-          <h2 id="historia" className="section-title"><BookIcon />{t.lore}</h2>
-          <div className="mt-6 space-y-4 text-ivory-dim">
-            {detail.lore
-              .split(/<br\s*\/?>/i)
-              .map((p) => p.trim())
-              .filter(Boolean)
-              .map((p) => (
-                <p key={p}>{p}</p>
-              ))}
-          </div>
-        </section>
-      )}
+      <HeroSummary
+        stat={stat}
+        color={accent}
+        plan={plan}
+        abilities={abilityList}
+        early={detail.popular.early}
+        itemById={itemById}
+        synergies={synergies}
+        weak={matchups?.weak}
+        heroById={heroById}
+      />
+
+      <HeroTabs key={heroId} tabs={tabs} label={t.tabsAria} />
     </>
   );
 }
 
+type HeroRef = { id: number; name: string; small: string };
+
 /** Héroes enemigos con los que más gana (verde) o más pierde (rojo), con retrato circular y su porcentaje de victorias. */
-async function Matchups({
+async function Matchups({ title, tone, list, heroes }: { title: React.ReactNode; tone: "win" | "loss"; list: Matchup[]; heroes: Map<number, HeroRef> }) {
+  const t = (await getT()).heroes.detail;
+  const { compact, pct } = await getFormat();
+  return (
+    <Portraits
+      title={title}
+      ring={tone === "win" ? "border-win" : "border-loss"}
+      text={tone === "win" ? "text-win" : "text-loss"}
+      heroes={heroes}
+      list={list.map((m) => {
+        const name = heroes.get(m.heroId)?.name ?? String(m.heroId);
+        return {
+          heroId: m.heroId,
+          value: pct(m.winRate, 0),
+          title: t.vsTitle(name, pct(m.winRate), compact(m.matches)),
+          aria: t.vsAria(name, pct(m.winRate)),
+        };
+      })}
+    />
+  );
+}
+
+/** Compañeros con los que gana más de lo que cabría esperar de los dos por separado. */
+async function Synergies({ title, list, heroes }: { title: React.ReactNode; list: Synergy[]; heroes: Map<number, HeroRef> }) {
+  const t = (await getT()).heroes.detail;
+  const { compact, num, pct } = await getFormat();
+  return (
+    <Portraits
+      title={title}
+      ring="border-brass"
+      text="text-brass"
+      heroes={heroes}
+      list={list.map((s) => {
+        const name = heroes.get(s.heroId)?.name ?? String(s.heroId);
+        return {
+          heroId: s.heroId,
+          value: `+${num(s.lift * 100, 1)}`,
+          title: t.synergyTitle(name, pct(s.winRate), num(s.lift * 100, 1), compact(s.matches)),
+          aria: t.synergyAria(name, num(s.lift * 100, 1)),
+        };
+      })}
+    />
+  );
+}
+
+function Portraits({
   title,
-  tone,
+  ring,
+  text,
   list,
   heroes,
 }: {
-  title: string;
-  tone: "win" | "loss";
-  list: Matchup[];
-  heroes: Map<number, { id: number; name: string; small: string }>;
+  title: React.ReactNode;
+  ring: string;
+  text: string;
+  list: { heroId: number; value: string; title: string; aria: string }[];
+  heroes: Map<number, HeroRef>;
 }) {
   if (list.length === 0) return null;
-  const t = (await getT()).heroes.detail;
-  const { compact, pct } = await getFormat();
   return (
     <div>
       <h2 className="text-xs uppercase tracking-[0.12em] text-ivory-dim">{title}</h2>
@@ -277,22 +371,11 @@ async function Matchups({
           const h = heroes.get(m.heroId);
           return (
             <li key={m.heroId}>
-              <Link
-                href={`/heroes/${m.heroId}`}
-                title={t.vsTitle(h?.name ?? String(m.heroId), pct(m.winRate), compact(m.matches))}
-                aria-label={t.vsAria(h?.name ?? String(m.heroId), pct(m.winRate))}
-                className="group flex w-11 flex-col items-center gap-1 no-underline"
-              >
-                <span
-                  className={`relative block size-11 overflow-hidden rounded-full border-2 bg-ox-deep transition-transform group-hover:scale-110 ${
-                    tone === "win" ? "border-win" : "border-loss"
-                  }`}
-                >
+              <Link href={`/heroes/${m.heroId}`} title={m.title} aria-label={m.aria} className="group flex w-11 flex-col items-center gap-1 no-underline">
+                <span className={`relative block size-11 overflow-hidden rounded-full border-2 bg-ox-deep transition-transform group-hover:scale-110 ${ring}`}>
                   {h?.small && <Image src={h.small} alt="" fill sizes="44px" className="object-cover object-top" />}
                 </span>
-                <span className={`text-[0.7rem] font-semibold leading-none ${tone === "win" ? "text-win" : "text-loss"}`}>
-                  {pct(m.winRate, 0)}
-                </span>
+                <span className={`text-[0.7rem] font-semibold leading-none ${text}`}>{m.value}</span>
               </Link>
             </li>
           );
@@ -302,7 +385,7 @@ async function Matchups({
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value }: { label: React.ReactNode; value: string }) {
   return (
     <div>
       <dt className="text-xs uppercase tracking-[0.12em] text-ivory-dim">{label}</dt>
@@ -311,38 +394,42 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ItemIcon({ item, size }: { item: Item | undefined; size: number }) {
-  if (!item?.image) {
-    return <span className="inline-block shrink-0 bg-wine" style={{ width: size, height: size }} aria-hidden="true" />;
-  }
-  return <Image src={item.image} alt={item.name} title={item.name} width={size} height={size} className="shrink-0 object-contain" />;
-}
-
+/** Los objetos más comprados de una fase, como llaveros: arte grande, quién lo compra (placa) y cuánto gana. */
 async function Phase({ title, list, itemById }: { title: string; list: PopularItem[]; itemById: Map<number, Item> }) {
   const t = (await getT()).heroes.detail;
   const { pct } = await getFormat();
   const top = [...list].sort((a, b) => b.pickRate - a.pickRate).slice(0, 6);
+  if (top.length === 0) return null;
   return (
     <div>
-      <h3 className="text-sm font-bold uppercase tracking-[0.14em] text-brass">{title}</h3>
-      <ul className="mt-2">
-        {top.map((p) => {
+      <h3 className="flex items-center gap-3 text-sm font-bold uppercase tracking-[0.16em] text-brass">
+        <span className="inline-block size-2 rotate-45 bg-brass" aria-hidden="true" />
+        {title}
+      </h3>
+      <ol className="keyboard mt-4" data-size="sm">
+        {top.map((p, i) => {
           const item = itemById.get(p.itemId);
           return (
-            <li key={p.itemId} className="flex items-center gap-3 border-b border-brass-dim/40 py-2">
-              <ItemIcon item={item} size={32} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{item?.name ?? p.itemId}</span>
-                <span className="block text-xs text-ivory-dim">{item?.slot ? t.slots[item.slot] : ""}</span>
-              </span>
-              <span className="text-right text-xs">
-                <span className="block text-ivory">{pct(p.pickRate, 0)}</span>
-                <span className={`block ${p.winRate >= 0.5 ? "text-win" : "text-loss"}`}>{pct(p.winRate)}</span>
-              </span>
+            <li key={p.itemId}>
+              <Link href={`/objetos/${p.itemId}`} className="keytag h-full">
+                <span className="keytag-no" aria-hidden="true">{i + 1}</span>
+                <span className="keytag-art" data-slot={item?.slot ?? undefined}>
+                  {item?.image ? (
+                    <Image src={item.image} alt="" width={72} height={72} className="size-[58%] object-contain drop-shadow-[0_4px_6px_rgb(0_0_0/0.6)]" />
+                  ) : null}
+                </span>
+                <span className="keytag-body">
+                  <span className="keytag-title text-sm">{item?.name ?? p.itemId}</span>
+                  <span className={`keytag-text ${p.winRate >= 0.5 ? "!text-win" : "!text-loss"}`}>{t.itemWins(pct(p.winRate))}</span>
+                  <span className="keytag-foot">
+                    <span className="plaque" data-tone={i === 0 ? undefined : "ghost"}>{t.itemShare(pct(p.pickRate, 0))}</span>
+                  </span>
+                </span>
+              </Link>
             </li>
           );
         })}
-      </ul>
+      </ol>
     </div>
   );
 }

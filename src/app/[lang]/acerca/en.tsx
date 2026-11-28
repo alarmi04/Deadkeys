@@ -8,11 +8,11 @@ export function AboutEn() {
   return (
     <LegalPage
       title="About DeadKeys"
-      intro="A free, non-profit fan project that turns public Deadlock data into readable pages."
+      intro="A free fan project that turns public Deadlock data into readable pages."
     >
       <LegalSection title="Who is behind it">
         <p>
-          DeadKeys is a personal, non-commercial project with no advertising or user accounts. For any question,
+          DeadKeys is a personal project with no user accounts that shows Google AdSense ads. For any question,
           correction or content removal request, write to{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} className={A}>
             {CONTACT_EMAIL}

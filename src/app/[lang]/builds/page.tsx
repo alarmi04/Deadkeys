@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Unavailable } from "@/components/Unavailable";
 import {
   type Rank,
-  getBuildStats,
+  getBuildStatsByAuthorRank,
   getBuilds,
   getHeroStats,
   getHeroes,
@@ -33,13 +33,13 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/builds">):
 }
 
 const ROMAN_SUB = ["", "I", "II", "III", "IV", "V", "VI"];
-const PAGE = 30;
-const MAX = 90;
+/** Solo se enseñan las primeras: cada build es una subpetición y Workers gratis admite 50 por visita. */
+const SHOWN = 30;
 /** Por debajo de este número de partidas el porcentaje es ruido: al ordenar por victorias van al final. */
 const MIN_MATCHES = 20;
 
 type Sort = "partidas" | "winrate";
-type Filters = { hero: number | null; tier: number | null; build: number | null; n: number; sort: Sort };
+type Filters = { hero: number | null; tier: number | null; build: number | null; sort: Sort };
 
 function sortBuilds<T extends { matches: number; winRate: number }>(list: T[], sort: Sort): T[] {
   if (sort === "partidas") return list;
@@ -58,7 +58,6 @@ function href(f: Filters, patch: Partial<Filters>): string {
   if (next.hero !== null) q.set("heroe", String(next.hero));
   if (next.tier !== null) q.set("rango", String(next.tier));
   if (next.sort !== "partidas") q.set("orden", next.sort);
-  if (next.n !== PAGE) q.set("n", String(next.n));
   if (next.build !== null) q.set("build", String(next.build));
   const s = q.toString();
   return `/builds${s ? `?${s}` : ""}`;
@@ -83,11 +82,11 @@ async function BuildsView({ searchParams }: { searchParams: PageProps<"/[lang]/b
   const heroParam = int(sp.heroe);
   const tierParam = int(sp.rango) !== null && int(sp.rango)! >= 1 && int(sp.rango)! <= 11 ? int(sp.rango) : null;
 
-  const f: Filters = { hero: heroParam, tier: tierParam, build: int(sp.build), n: Math.min(MAX, Math.max(PAGE, int(sp.n) ?? PAGE)), sort: sp.orden === "winrate" ? "winrate" : "partidas" };
+  const f: Filters = { hero: heroParam, tier: tierParam, build: int(sp.build), sort: sp.orden === "winrate" ? "winrate" : "partidas" };
 
   // Las builds y su detalle se piden ya, en paralelo con lo que necesitan los filtros: los filtros se
   // muestran en cuanto llegan héroes y rangos, y la lista entra después en su propio Suspense.
-  const stats = safe(getBuildStats(heroParam, tierParam));
+  const stats = safe(getBuildStatsByAuthorRank(heroParam, tierParam));
   const rows = stats.then((s) => (s && s.builds.length > 0 ? loadRows(s, f) : null));
   const items = safe(getItems(m.lang));
   const [heroes, ranks, heroStats] = await Promise.all([safe(getHeroes()), safe(getRanks()), safe(getHeroStats())]);
@@ -112,7 +111,7 @@ async function BuildsView({ searchParams }: { searchParams: PageProps<"/[lang]/b
         <RankFilter
           ranks={rankOptions}
           tier={f.tier}
-          hrefFor={(tier) => href(f, { tier, build: null, n: PAGE })}
+          hrefFor={(tier) => href(f, { tier, build: null })}
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="w-16 text-xs font-semibold uppercase tracking-[0.14em] text-ivory-dim">{t.sortLabel}</span>
@@ -120,7 +119,7 @@ async function BuildsView({ searchParams }: { searchParams: PageProps<"/[lang]/b
             {([["partidas", t.sortPlayed], ["winrate", t.sortWinrate]] as const).map(([value, label]) => (
               <FilterLink
                 key={value}
-                href={href(f, { sort: value, build: null, n: PAGE })}
+                href={href(f, { sort: value, build: null })}
                 current={f.sort === value}
                 className={`border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.12em] no-underline transition-colors ${
                   f.sort === value
@@ -144,17 +143,17 @@ async function BuildsView({ searchParams }: { searchParams: PageProps<"/[lang]/b
   );
 }
 
-type Stats = Awaited<ReturnType<typeof getBuildStats>>;
+type Stats = Awaited<ReturnType<typeof getBuildStatsByAuthorRank>>;
 type Rows = Awaited<ReturnType<typeof loadRows>>;
 
 /**
  * Detalle de las builds visibles y nombre y rango de sus autores (no lanza: lo que falla queda fuera).
- * El filtro de rango (rango medio de la partida) ya lo aplica la API, así que solo se piden las builds
- * que se muestran: en Workers gratis cada visita admite 50 subpeticiones y cada build es una.
+ * Las builds llegan ya filtradas por el rango del autor y solo se pide el detalle de las que se muestran:
+ * en Workers gratis cada visita admite 50 subpeticiones y cada build es una.
  */
 async function loadRows(stats: Stats, f: Filters) {
   const ordered = sortBuilds(stats.builds, f.sort);
-  const ids = ordered.slice(0, Math.min(MAX, f.n + 1)).map((b) => b.buildId);
+  const ids = ordered.slice(0, SHOWN).map((b) => b.buildId);
   if (f.build !== null && ordered.some((b) => b.buildId === f.build)) ids.push(f.build);
   const detailById = await getBuilds(ids);
   const authorIds = [...detailById.values()].map((d) => d.authorId);
@@ -193,7 +192,7 @@ async function Results({
     if (f.tier !== null) {
       return (
         <p className="mt-8 max-w-[64ch] text-ivory-dim">
-          {t.noneForRank(heroName(f, heroById, t), rank?.name ?? "")}{" "}
+          {t.noneForRank(num(stats.pool), heroName(f, heroById, t), rank?.name ?? "")}{" "}
           <FilterLink href={href(f, { tier: null, build: null })} className="text-brass underline">
             {t.allRanks}
           </FilterLink>
@@ -217,7 +216,7 @@ async function Results({
     if (img && name) badges[Number(id)] = { image: img, label: `${name} ${ROMAN_SUB[r.subrank] ?? r.subrank}` };
   }
 
-  const shown = matching.slice(0, f.n);
+  const shown = matching.slice(0, SHOWN);
   const selected = matching.find((b) => b.buildId === f.build) ?? null;
   const list = !selected || shown.some((b) => b.buildId === selected.buildId) ? shown : [selected, ...shown];
 
@@ -236,16 +235,16 @@ async function Results({
     };
   }
 
-  const rest = matching.length - shown.length;
   return (
     <>
       <p className="mt-4 text-sm text-ivory-dim">
         {f.tier === null
           ? t.summaryAll(num(stats.builds.length), date(stats.since))
-          : t.summaryRank(num(matching.length), rank?.name ?? "", date(stats.since))}
+          : t.summaryRank(num(matching.length), rank?.name ?? "", num(stats.pool), date(stats.since))}
         {" · "}
         {heroName(f, heroById, t)}.
         {f.sort === "winrate" && t.sortedNote(MIN_MATCHES)}
+        {matching.length > SHOWN && (f.sort === "winrate" ? t.topWinrate(SHOWN) : t.topPlayed(SHOWN))}
       </p>
       <BuildBrowser
         key={`${f.hero}-${f.tier}-${f.sort}`}
@@ -261,10 +260,10 @@ async function Results({
         initialId={selected?.buildId ?? null}
         heroes={heroById}
         items={itemMap}
-        tier={f.tier}
-        rankName={rank?.name ?? null}
-        moreHref={rest > 0 && f.n < MAX ? href(f, { n: f.n + PAGE, build: null }) : null}
-        moreCount={Math.min(PAGE, rest)}
+        tier={null}
+        rankName={null}
+        moreHref={null}
+        moreCount={0}
       />
     </>
   );

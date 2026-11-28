@@ -30,7 +30,6 @@ export const common = pair(
       items: "Objetos",
       patches: "Parches",
       tools: "Herramientas",
-      tierlist: "Tier list",
       tierlistByRank: "Por rango",
       tierlistMine: "Mi tier list",
       main: "Principal",
@@ -54,15 +53,19 @@ export const common = pair(
       unranked: "Sin clasificar",
     },
     tools: {
+      tierlist: { label: "Tier list", description: "Los héroes ordenados por su rendimiento en cada rango, y un editor para crear y compartir tu propia lista." },
       matchup: { label: "Enfrentamiento", description: "Elige dos héroes y mira quién gana el cara a cara, qué objetos rinden mejor contra el rival y qué builds encajan." },
+      lanes: { label: "Líneas", description: "Dúo contra dúo: ventaja de almas minuto a minuto, mejores compañeros y rivales más difíciles." },
+      crosshair: { label: "Editor de miras", description: "Diseña tu mira, comprueba cómo se ve y copia el código para importarla en el juego." },
+      plan: { label: "Plan de partida", description: "Cuándo aparecen la jungla, las cajas y los buffs, cuántas almas da cada cosa y cuándo se toman los objetivos." },
       map: { label: "Mapa interactivo", description: "El mapa en 2D con campamentos, tiendas, tirolinas, teletransportes y más, con capas que puedes activar." },
       live: { label: "En directo", description: "Las partidas que se están jugando ahora mismo, con sus jugadores y héroes." },
       competitive: { label: "Competitivo", description: "Torneos y escena profesional de Deadlock, con enlaces a Liquipedia." },
       performance: { label: "Rendimiento", description: "Ajustes de la comunidad para ganar FPS: el addon Complock y los parámetros de inicio." },
     },
     consent: {
-      title: "Cookies de analítica",
-      text: "DeadKeys puede usar Google Analytics para saber qué páginas se visitan y mejorar el sitio. Solo se activa si aceptas; sin tu permiso no se carga nada de Google.",
+      title: "Cookies de analítica y publicidad",
+      text: "DeadKeys usa Google Analytics para saber qué páginas se visitan y Google AdSense para mostrar anuncios. Solo se activan si aceptas; sin tu permiso no se carga nada de Google.",
       accept: "Aceptar",
       reject: "Rechazar",
       more: "Más información",
@@ -75,7 +78,29 @@ export const common = pair(
     heroCard: {
       unknown: (id: number) => `Héroe ${id}`,
       pick: "Elección",
+      wins: "de victorias",
+      pickPlain: (pct: string) => `Sale en el ${pct} de las partidas`,
       winsLabel: (name: string, pct: string) => `${name}: ${pct} de victorias`,
+    },
+    /** Lectura en palabras de un % de victorias; mismos cortes que la tier list (ver lib/verdict.ts). */
+    verdict: { top: "Muy fuerte", strong: "Fuerte", even: "Equilibrado", weak: "Flojo" },
+    /** Explicaciones en lenguaje llano de la jerga de estadísticas. Se muestran al pasar el ratón o tocar. */
+    glossary: {
+      more: (term: string) => `Qué significa «${term}»`,
+      winRate:
+        "De cada 100 partidas en las que aparece, cuántas gana su equipo. El 50 % es la media: por encima gana más de lo que pierde.",
+      pickRate:
+        "En qué parte de las partidas lo elige alguien. Con un 33 % sale en 1 de cada 3 partidas. Cuanto más alto, más popular.",
+      kda: "Bajas, muertes y asistencias de media por partida. Asistencia: ayudar a que otro haga la baja.",
+      rank: "Su posición entre todos los héroes ordenados por victorias. El 1 es el que más gana.",
+      matches: "Partidas analizadas. Cuantas más, más fiable es el porcentaje.",
+      synergy:
+        "Compañeros de equipo con los que gana más de lo esperado. «+1,4» son puntos de victorias por encima de lo que ganarían los dos por separado.",
+      goodVs: "Rivales contra los que gana más a menudo. El número es su % de victorias cuando se enfrentan.",
+      badVs: "Rivales que le cuestan. El número es su % de victorias cuando se enfrentan: por debajo del 50 % pierde más de lo que gana.",
+      tiers:
+        "Los héroes agrupados por cuánto ganan: S son los que más ganan ahora mismo y D los que menos. No mide si son fáciles o difíciles.",
+      build: "Una build es la lista de objetos que compra un jugador durante la partida, en orden.",
     },
   },
   {
@@ -107,7 +132,6 @@ export const common = pair(
       items: "Items",
       patches: "Patches",
       tools: "Tools",
-      tierlist: "Tier list",
       tierlistByRank: "By rank",
       tierlistMine: "My tier list",
       main: "Main",
@@ -131,15 +155,19 @@ export const common = pair(
       unranked: "Unranked",
     },
     tools: {
+      tierlist: { label: "Tier list", description: "Heroes ranked by how they perform at each rank, plus an editor to build and share your own list." },
       matchup: { label: "Matchup", description: "Pick two heroes and see who wins the head-to-head, which items perform best against the enemy and which builds fit." },
+      lanes: { label: "Lanes", description: "Duo vs duo: soul lead minute by minute, best partners and hardest opponents." },
+      crosshair: { label: "Crosshair editor", description: "Design your crosshair, check how it looks and copy the code to import it in game." },
+      plan: { label: "Game plan", description: "When jungle camps, crates and buffs spawn, how many souls each gives and when objectives fall." },
       map: { label: "Interactive map", description: "The 2D map with camps, shops, ziplines, teleporters and more, with layers you can toggle." },
       live: { label: "Live matches", description: "Matches being played right now, with their players and heroes." },
       competitive: { label: "Competitive", description: "Deadlock tournaments and pro scene, with links to Liquipedia." },
       performance: { label: "Performance", description: "Community tweaks to gain FPS: the Complock addon and launch options." },
     },
     consent: {
-      title: "Analytics cookies",
-      text: "DeadKeys may use Google Analytics to learn which pages are visited and improve the site. It only turns on if you accept; without your permission nothing from Google is loaded.",
+      title: "Analytics and advertising cookies",
+      text: "DeadKeys uses Google Analytics to learn which pages are visited and Google AdSense to show ads. They only turn on if you accept; without your permission nothing from Google is loaded.",
       accept: "Accept",
       reject: "Reject",
       more: "More information",
@@ -152,7 +180,27 @@ export const common = pair(
     heroCard: {
       unknown: (id: number) => `Hero ${id}`,
       pick: "Pick rate",
+      wins: "win rate",
+      pickPlain: (pct: string) => `Picked in ${pct} of matches`,
       winsLabel: (name: string, pct: string) => `${name}: ${pct} win rate`,
+    },
+    verdict: { top: "Very strong", strong: "Strong", even: "Balanced", weak: "Weak" },
+    glossary: {
+      more: (term: string) => `What “${term}” means`,
+      winRate:
+        "Out of every 100 matches they appear in, how many their team wins. 50% is average: above it they win more than they lose.",
+      pickRate:
+        "How often someone picks them. At 33% they show up in 1 of every 3 matches. Higher means more popular.",
+      kda: "Average kills, deaths and assists per match. An assist is helping someone else get the kill.",
+      rank: "Their position among all heroes sorted by win rate. Number 1 wins the most.",
+      matches: "Matches analysed. The more there are, the more reliable the percentage.",
+      synergy:
+        "Teammates they win with more than expected. “+1.4” means win rate points above what the two would win separately.",
+      goodVs: "Enemies they beat most often. The number is their win rate in that matchup.",
+      badVs: "Enemies that give them trouble. The number is their win rate in that matchup: below 50% they lose more than they win.",
+      tiers:
+        "Heroes grouped by how much they win: S win the most right now and D the least. It doesn't measure whether they're easy or hard.",
+      build: "A build is the list of items a player buys during the match, in order.",
     },
   },
 );

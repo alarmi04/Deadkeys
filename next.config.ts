@@ -2,15 +2,20 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
 
-// CSP sin nonce (compatible con el renderizado estático). Google Analytics solo se carga tras el consentimiento.
+// Dominios de AdSense (script, marcos y medición de los anuncios).
+const ads =
+  "https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com";
+
+// CSP sin nonce (compatible con el renderizado estático). Analytics y AdSense solo se cargan tras el consentimiento.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com ${ads}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   // Avatares de Steam, recursos de la API e imágenes de las notas de parche se cargan directamente.
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
+  `connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://api.deadlock-api.com ${ads}`,
+  `frame-src 'self' ${ads}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -25,7 +30,8 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
-  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // "allow-popups": los anuncios abren al anunciante en una ventana nueva.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
 ];
 
 const nextConfig: NextConfig = {
@@ -49,8 +55,11 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    // Los retratos e iconos de la API no mandan Cache-Control: sin esto, cada imagen optimizada se
-    // regenera cada 4 h. Cambian como mucho con los parches, así que se guardan 30 días.
+    // Las imágenes se cargan directamente de su CDN (deadlock-api, Steam), sin pasar por /_next/image.
+    // En Workers, /_next/image no optimiza nada (no hay binding IMAGES), no manda Cache-Control y cuesta
+    // una petición del Worker por imagen: la tier list o los objetos gastaban 50-90 por visita del
+    // límite de 100 000 al día del plan gratis.
+    unoptimized: true,
     minimumCacheTTL: 2_592_000,
     remotePatterns: [
       { protocol: "https", hostname: "assets-bucket.deadlock-api.com" },

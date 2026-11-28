@@ -3,7 +3,7 @@ import { pair } from "../pair";
 export const items = pair(
   {
     metaTitle: "Objetos de Deadlock",
-    metaDesc: "Tienda de Deadlock: todos los objetos de arma, espíritu y vitalidad con su coste, nivel y estadísticas.",
+    metaDesc: "Lista de objetos de Deadlock: toda la tienda de arma, espíritu y vitalidad, con el coste en almas y el nivel de cada objeto.",
     list: {
       title: "Objetos",
       intro:
@@ -62,6 +62,8 @@ export const items = pair(
       topHeroes: "Héroes que más lo usan",
       topHeroesWhat: "los héroes que lo usan",
       noHeroData: "No hay datos suficientes por héroe.",
+      heroWins: (pct: string) => `Gana el ${pct}`,
+      heroBuys: (pct: string) => `${pct} lo compra`,
       topHeroesHint: "Porcentaje de las partidas de cada héroe en las que compra este objeto, con su porcentaje de victorias.",
       ofTheirMatches: " de sus partidas",
       ofWins: " de victorias",
@@ -83,7 +85,7 @@ export const items = pair(
   },
   {
     metaTitle: "Deadlock Items",
-    metaDesc: "Deadlock's shop: every weapon, spirit and vitality item with its cost, tier and stats.",
+    metaDesc: "Deadlock item list: every weapon, spirit and vitality item in the shop, with soul cost and tier. Open any item to see its stats.",
     list: {
       title: "Items",
       intro:
@@ -142,6 +144,8 @@ export const items = pair(
       topHeroes: "Heroes that use it most",
       topHeroesWhat: "the heroes that use it",
       noHeroData: "Not enough data per hero.",
+      heroWins: (pct: string) => `Wins ${pct}`,
+      heroBuys: (pct: string) => `${pct} buy it`,
       topHeroesHint: "Share of each hero's matches in which they buy this item, with their win rate.",
       ofTheirMatches: " of their matches",
       ofWins: " win rate",

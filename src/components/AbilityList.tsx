@@ -48,7 +48,7 @@ export function AbilityList({
   return (
     <>
       <ul
-        className={named ? "flex flex-wrap gap-x-10 gap-y-7" : "mt-6 flex gap-[clamp(0.9rem,1.4vw,1.6rem)]"}
+        className={named ? "grid w-full grid-cols-2 gap-x-3 gap-y-7 sm:flex sm:flex-wrap sm:justify-between" : "mt-6 flex gap-[clamp(0.9rem,1.4vw,1.6rem)]"}
         style={{ "--hero": color } as React.CSSProperties}
         aria-label={t.list}
       >
@@ -58,7 +58,7 @@ export function AbilityList({
             tabIndex={0}
             aria-label={a.name}
             aria-describedby={open?.index === i && a.tip ? tipId : undefined}
-            className={`ability-item ${named ? "w-[7.5rem] flex-col items-center gap-3 text-center" : ""}`}
+            className={`ability-item ${named ? "min-w-[7.5rem] flex-col items-center gap-3 text-center max-sm:min-w-0" : ""}`}
             data-open={open?.index === i || undefined}
             onMouseEnter={(e) => show(i, e.currentTarget.firstElementChild as HTMLElement)}
             onMouseLeave={() => setOpen(null)}
@@ -69,7 +69,7 @@ export function AbilityList({
               <Image src={a.image} alt="" width={56} height={56} className="size-[58%] object-contain" />
             </span>
             {named && (
-              <span className="font-barlow text-base font-bold uppercase leading-tight tracking-[0.04em] text-ivory">
+              <span className="w-full text-balance break-words sm:whitespace-nowrap font-barlow text-base max-sm:text-sm font-bold uppercase leading-tight tracking-[0.04em] text-ivory">
                 {a.name}
               </span>
             )}

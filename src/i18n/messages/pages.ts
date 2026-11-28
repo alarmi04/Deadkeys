@@ -12,13 +12,13 @@ export const pages = pair(
     },
     tools: {
       metaTitle: "Herramientas de Deadlock",
-      metaDesc: "Tier lists, mapa interactivo y utilidades de rendimiento para preparar tus partidas de Deadlock.",
+      metaDesc: "Herramientas de Deadlock: tier list por rango, comparador de enfrentamientos, mapa interactivo y ajustes de rendimiento para ganar FPS.",
       title: "Herramientas",
       intro: "Utilidades para preparar tus partidas fuera del juego.",
     },
     competitive: {
       metaTitle: "Escena competitiva de Deadlock",
-      metaDesc: "Torneos, equipos y calendario de la escena competitiva de Deadlock, con enlaces a Liquipedia.",
+      metaDesc: "Escena competitiva de Deadlock: accede en Liquipedia al calendario, resultados y cuadros de torneos, y a sus equipos y jugadores.",
       h1: "Competitivo",
       tournaments: { label: "Torneos", text: "Calendario, resultados y cuadros de los torneos de Deadlock." },
       wiki: { label: "Liquipedia Deadlock", text: "Equipos, jugadores, partidas y todo lo demás de la escena profesional." },
@@ -68,13 +68,13 @@ export const pages = pair(
     },
     tools: {
       metaTitle: "Deadlock Tools",
-      metaDesc: "Tier lists, interactive map and performance utilities to prepare your Deadlock matches.",
+      metaDesc: "Deadlock tools: tier list by rank, hero matchup comparison, interactive map and performance tweaks to gain FPS before your next match.",
       title: "Tools",
       intro: "Utilities to prepare your matches outside the game.",
     },
     competitive: {
       metaTitle: "Deadlock Competitive Scene",
-      metaDesc: "Tournaments, teams and schedule of the Deadlock competitive scene, with links to Liquipedia.",
+      metaDesc: "Deadlock competitive scene: jump to Liquipedia for tournament schedules, results and brackets, plus professional teams and players.",
       h1: "Competitive",
       tournaments: { label: "Tournaments", text: "Schedule, results and brackets of Deadlock tournaments." },
       wiki: { label: "Liquipedia Deadlock", text: "Teams, players, matches and everything else about the pro scene." },

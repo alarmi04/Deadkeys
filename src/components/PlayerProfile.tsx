@@ -20,6 +20,7 @@ import {
   rankImage,
   safe,
 } from "@/lib/api";
+import { heroArtStyle } from "@/lib/hero-art";
 import { kda } from "@/lib/format";
 import { summarize } from "@/lib/stats";
 
@@ -230,36 +231,73 @@ export async function PlayerProfile({
             : t.noModeMatches}
         </p>
       ) : (
-        <div className="mt-10 grid gap-x-10 gap-y-12 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <aside>
-            <h2 className="section-title"><SwordsIcon />{t.heroes}</h2>
-            <p className="mt-2 text-sm text-ivory-dim">{t.mostPlayed(num(all.length))}</p>
-            <ul className="panel mt-5">
-              {topHeroes.map((h) => (
-                <li
-                  key={h.heroId}
-                  className="flex items-center gap-3 border-b border-brass/15 px-3 py-3 last:border-b-0"
-                >
-                  <HeroIcon hero={byId.get(h.heroId)} size={48} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{byId.get(h.heroId)?.name ?? h.heroId}</p>
-                    <p className="text-sm text-ivory-dim">
-                      <span className={h.winRate >= 0.5 ? "text-win" : "text-loss"}>{pct(h.winRate, 0)}</span>
-                      {" · "}
-                      {t.wl(h.wins, h.losses)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className={`font-semibold ${kdaTone(h.kda)}`}>{num(h.kda, 2)}</p>
-                    <p className="text-xs uppercase tracking-[0.12em] text-ivory-dim">KDA</p>
-                  </div>
+        <>
+        <section aria-labelledby="sus-heroes" className="mt-10">
+          <h2 id="sus-heroes" className="section-title"><SwordsIcon />{t.heroes}</h2>
+          <p className="mt-2 text-sm text-ivory-dim">{t.mostPlayed(num(all.length))}</p>
+          <ol className="keyboard mt-6">
+            {topHeroes.map((h, i) => {
+              const hero = byId.get(h.heroId);
+              return (
+                <li key={h.heroId}>
+                  <Link href={`/heroes/${h.heroId}`} className="keytag h-full">
+                    <span className="keytag-no" aria-hidden="true">{i + 1}</span>
+                    <span className="keytag-art hero-art-box !aspect-[4/3]">
+                      {hero?.card && (
+                        <Image src={hero.card} alt="" fill sizes="(min-width: 1024px) 220px, 45vw" className="hero-art" style={heroArtStyle(h.heroId)} />
+                      )}
+                    </span>
+                    <span className="keytag-body">
+                      <span className="keytag-title">{hero?.name ?? h.heroId}</span>
+                      <span className="keytag-text">
+                        {t.wl(h.wins, h.losses)} · KDA <span className={`font-semibold ${kdaTone(h.kda)}`}>{num(h.kda, 2)}</span>
+                      </span>
+                      <span className="keytag-foot">
+                        <span className="plaque" data-tone={h.winRate >= 0.5 ? "win" : "loss"}>{t.heroWins(pct(h.winRate, 0))}</span>
+                      </span>
+                    </span>
+                  </Link>
                 </li>
-              ))}
-            </ul>
+              );
+            })}
+          </ol>
+        </section>
 
+        <section aria-labelledby="racha" className="mt-12">
+          <h2 id="racha" className="section-title"><ClockIcon />{t.form.title(recent.length)}</h2>
+          <p className="mt-2 text-sm text-ivory-dim">
+            {t.form.hint}{" "}
+            <span className="text-win">{last.wins}{t.winsShort}</span> · <span className="text-loss">{last.losses}{t.lossesShort}</span>
+          </p>
+          <ol className="mt-5 flex flex-wrap gap-2.5">
+            {recent.map((mt) => {
+              const hero = byId.get(mt.heroId);
+              return (
+                <li key={mt.matchId}>
+                  <Link
+                    href={`/partidas/${mt.matchId}?jugador=${accountId}`}
+                    className="group flex flex-col items-center gap-1 no-underline"
+                    title={`${hero?.name ?? mt.heroId} · ${mt.won ? t.win : t.loss} · ${mt.kills}/${mt.deaths}/${mt.assists}`}
+                    aria-label={t.viewMatch(hero?.name ?? String(mt.heroId), mt.won)}
+                  >
+                    <span
+                      className={`relative block size-12 overflow-hidden rounded-full border-2 bg-ox-deep transition-transform duration-300 group-hover:-translate-y-1 ${mt.won ? "border-win" : "border-loss opacity-80"}`}
+                    >
+                      {hero?.small && <Image src={hero.small} alt="" fill sizes="48px" className="object-cover object-top" />}
+                    </span>
+                    <span className={`h-1 w-7 ${mt.won ? "bg-win" : "bg-loss"}`} aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        <div className={`mt-12 grid gap-x-10 gap-y-12 ${mates.length > 0 ? "lg:grid-cols-[22rem_minmax(0,1fr)]" : ""}`}>
+          <aside>
             {mates.length > 0 && (
               <>
-                <h2 className="section-title mt-12"><UsersIcon />{t.mates}</h2>
+                <h2 className="section-title"><UsersIcon />{t.mates}</h2>
                 <p className="mt-2 text-sm text-ivory-dim">{t.matesHint}</p>
                 <ul className="panel mt-5">
                   {mates.map((mate) => {
@@ -394,7 +432,7 @@ export async function PlayerProfile({
                                     >
                                       {hero?.name ?? mt.heroId}
                                     </Link>
-                                    <span className={`ml-2 text-sm font-semibold ${mt.won ? "text-win" : "text-loss"}`}>
+                                    <span className="plaque ml-2 align-[0.1em] !text-[0.62rem]" data-tone={mt.won ? "win" : "loss"}>
                                       {mt.won ? t.win : t.loss}
                                     </span>
                                     {mt.ranked && (
@@ -432,6 +470,7 @@ export async function PlayerProfile({
             </section>
           </div>
         </div>
+        </>
       )}
     </>
   );

@@ -124,7 +124,7 @@ async function Results({ a, b, duel }: { a: ArenaHero; b: ArenaHero; duel: Duel 
     safe(getMatchupItemRecords(a.id, b.id)),
     safe(getHeroItemRecords(a.id)),
     safe(getHeroStats()),
-    safe(getBuildStats(a.id, null)),
+    safe(getBuildStats(a.id)),
   ]);
   const { compact, date, num } = await getFormat();
 

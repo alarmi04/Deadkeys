@@ -1,6 +1,7 @@
 import type { Locale } from "../config";
 import { builds } from "./builds";
 import { common } from "./common";
+import { crosshair } from "./crosshair";
 import { heroes } from "./heroes";
 import { map } from "./map";
 import { matchup } from "./matchup";
@@ -12,7 +13,7 @@ import { tierlist } from "./tierlist";
  * así que los textos que solo se pintan en el servidor (legales, tracker, partidas…) se quedan fuera.
  * Si un componente de cliente necesita otra sección, añádela aquí (TypeScript avisa si falta).
  */
-const parts = { common, builds, heroes, map, matchup, players, tierlist };
+const parts = { common, crosshair, builds, heroes, map, matchup, players, tierlist };
 
 type Parts = typeof parts;
 export type ClientMessages = { lang: Locale } & { [K in keyof Parts]: Parts[K]["es"] };

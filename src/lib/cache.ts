@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 
-/** Mismos tiempos que los perfiles por defecto de `cacheLife` (revalidate, en segundos). */
-const LIFE = { minutes: 60, hours: 3600, days: 86_400 } as const;
+/** Tiempos de revalidación en segundos. */
+const LIFE = { minutes: 60, hours: 3600, fiveHours: 18_000, days: 86_400 } as const;
 
 /**
  * Cachea el resultado ya procesado de una función (no la respuesta cruda de la API) entre peticiones y

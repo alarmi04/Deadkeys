@@ -4,7 +4,7 @@ export const matches = pair(
   {
     live: {
       metaTitle: "Partidas de Deadlock en directo",
-      metaDesc: "Las partidas top de Deadlock que se están jugando ahora mismo: héroes, ventaja de almas y espectadores.",
+      metaDesc: "Las partidas top de Deadlock que se están jugando ahora mismo: héroes de cada equipo, ventaja de almas, región y número de espectadores.",
       title: "En directo",
       intro: "Las partidas mejor valoradas de la pestaña «Ver» del juego, ahora mismo. Pulsa una para ver su detalle.",
       what: "las partidas en directo",
@@ -67,7 +67,7 @@ export const matches = pair(
   {
     live: {
       metaTitle: "Live Deadlock Matches",
-      metaDesc: "The top Deadlock matches being played right now: heroes, soul lead and spectators.",
+      metaDesc: "The top Deadlock matches being played right now: the heroes on each team, soul lead, region and spectator count for every live game.",
       title: "Live matches",
       intro: "The highest rated matches from the game's “Watch” tab, right now. Click one to see its details.",
       what: "live matches",

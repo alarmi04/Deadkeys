@@ -1,10 +1,14 @@
-import { RadioIcon, ScrollIcon, TrendIcon, TrophyIcon } from "@/components/Icons";
+import { AdStrip } from "@/components/AdStrip";
+import { RadioIcon, TrendIcon, TrophyIcon } from "@/components/Icons";
+import { LatestPatch } from "@/components/LatestPatch";
+import { News } from "@/components/News";
 import { LoadingState } from "@/components/Spinner";
 import Link from "@/components/Link";
 import { Suspense } from "react";
 import { RisingHeroes } from "@/components/HeroCards";
 import { HeroIcon } from "@/components/HeroIcon";
 import { SearchForm } from "@/components/SearchForm";
+import { StartGuide } from "@/components/StartGuide";
 import { Unavailable } from "@/components/Unavailable";
 import {
   REGIONS,
@@ -15,12 +19,16 @@ import {
   getHeroes,
   getLeaderboard,
   getMatchesPerDay,
-  getPatches,
+  getItems,
+  getMap,
+  getRanks,
+  getLatestPatch,
   safe,
 } from "@/lib/api";
 import { getFormat } from "@/i18n/server-format";
 import { isLocale } from "@/i18n/config";
 import { getMessages, getT } from "@/i18n/server";
+import { latestNews } from "@/lib/news";
 import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 
@@ -38,7 +46,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">): Promis
 }
 
 export default async function Home({ searchParams }: PageProps<"/[lang]">) {
-  const t = (await getT()).home;
+  const m = await getT();
+  const t = m.home;
   return (
     <main className="mx-auto max-w-[1320px] px-4 sm:px-8">
       <section className="deco-frame mt-8 bg-[linear-gradient(180deg,var(--wine-raised),var(--ox))] px-5 py-12 text-center sm:mt-10 sm:px-12 sm:py-14">
@@ -56,6 +65,7 @@ export default async function Home({ searchParams }: PageProps<"/[lang]">) {
           <HeroLiveStats />
         </Suspense>
       </section>
+      <News release={latestNews(m.lang)} t={t.news} />
       <Suspense fallback={<LoadingState label={t.loading} className="mt-16" />}>
         <HomeContent searchParams={searchParams} />
       </Suspense>
@@ -87,33 +97,24 @@ async function HeroLiveStats() {
 }
 
 async function HomeContent({ searchParams }: { searchParams: PageProps<"/[lang]">["searchParams"] }) {
-  const t = (await getT()).home;
-  const { date } = await getFormat();
-  const [heroes, heroStats, active, patches] = await Promise.all([
+  const m = await getT();
+  const t = m.home;
+  const [heroes, heroStats, active, patch, items, ranks, map] = await Promise.all([
     safe(getHeroes()),
     safe(getHeroStats()),
     safe(getActiveMatches()),
-    safe(getPatches(1)),
+    safe(getLatestPatch()),
+    safe(getItems(m.lang)),
+    safe(getRanks()),
+    safe(getMap()),
   ]);
   const byId = new Map((heroes ?? []).map((h) => [h.id, h]));
 
-  const sections = [
-    {
-      href: "/directo",
-      Icon: RadioIcon,
-      title: t.liveTitle,
-      text: active ? t.liveText(active.total) : t.liveTextNone,
-    },
-    {
-      href: "/parches",
-      Icon: ScrollIcon,
-      title: t.patchesTitle,
-      text: patches?.[0] ? t.patchesText(patches[0].title, date(patches[0].date)) : t.patchesTextNone,
-    },
-  ];
 
   return (
     <>
+      <StartGuide stats={heroStats?.stats ?? null} heroById={byId} items={items} ranks={ranks} map={map} />
+
       <div className="mt-16 grid gap-x-12 gap-y-16 lg:grid-cols-[2fr_1fr]">
         <section aria-labelledby="heroes">
           <div className="flex items-baseline justify-between gap-4">
@@ -122,6 +123,7 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/[lang]"
               {t.seeAll}
             </Link>
           </div>
+          <p className="mt-2 text-sm text-ivory-dim">{t.risingHint}</p>
           {heroStats && heroes ? (
             <RisingHeroes stats={heroStats.stats.slice(0, 4)} byId={byId} />
           ) : (
@@ -139,29 +141,28 @@ async function HomeContent({ searchParams }: { searchParams: PageProps<"/[lang]"
         </section>
       </div>
 
-      <ul className="mt-16 grid gap-4 md:grid-cols-2">
-        {sections.map((s) => (
-          <li key={s.href}>
-            <Link
-              href={s.href}
-              className="group flex h-full items-center gap-5 border border-brass-dim bg-ox-deep px-5 py-6 no-underline transition-colors hover:border-brass"
-            >
-              <span className="grid size-14 flex-none place-items-center border border-brass-dim text-brass transition-colors group-hover:border-brass group-hover:bg-brass group-hover:text-ox-deep">
-                <s.Icon size={28} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <h2 className="font-display text-2xl tracking-[0.12em] text-brass">{s.title.toUpperCase()}</h2>
-                <p className="mt-1 text-sm text-ivory-dim">{s.text}</p>
-              </span>
-              <span aria-hidden="true" className="text-brass transition-transform group-hover:translate-x-1">
-                <svg width="22" height="12" viewBox="0 0 22 12">
-                  <path d="M0 6h20M15 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <AdStrip label={t.ad} className="mt-16" />
+
+      <div className="mt-16 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <Link
+          href="/directo"
+          className="group flex h-full items-center gap-5 border border-brass-dim bg-ox-deep px-5 py-6 no-underline transition-colors hover:border-brass"
+        >
+          <span className="grid size-14 flex-none place-items-center border border-brass-dim text-brass transition-colors group-hover:border-brass group-hover:bg-brass group-hover:text-ox-deep">
+            <RadioIcon size={28} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <h2 className="font-display text-2xl tracking-[0.12em] text-brass">{t.liveTitle.toUpperCase()}</h2>
+            <p className="mt-1 text-sm text-ivory-dim">{active ? t.liveText(active.total) : t.liveTextNone}</p>
+          </span>
+          <span aria-hidden="true" className="text-brass transition-transform group-hover:translate-x-1">
+            <svg width="22" height="12" viewBox="0 0 22 12">
+              <path d="M0 6h20M15 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </span>
+        </Link>
+        <LatestPatch patch={patch} heroes={byId} lang={m.lang} t={t} tp={m.patches.heroes} />
+      </div>
     </>
   );
 }

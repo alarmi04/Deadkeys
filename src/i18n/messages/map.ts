@@ -3,7 +3,7 @@ import { pair } from "../pair";
 export const map = pair(
   {
     metaTitle: "Mapa interactivo de Deadlock",
-    metaDesc: "Mapa interactivo de Deadlock con carriles, torres y puntos de interés para planificar tus partidas.",
+    metaDesc: "Mapa interactivo de Deadlock en 2D: campamentos, tiendas, tirolinas, teletransportes y más puntos de interés, con capas que puedes activar.",
     title: "Mapa interactivo",
     intro:
       "Campamentos, tiendas, tirolinas, teletransportes y otros puntos del mapa. Activa las capas que necesites y pulsa un marcador para ver qué es.",
@@ -98,7 +98,7 @@ export const map = pair(
   },
   {
     metaTitle: "Deadlock Interactive Map",
-    metaDesc: "Interactive Deadlock map with lanes, towers and points of interest to plan your matches.",
+    metaDesc: "Interactive 2D Deadlock map: camps, shops, ziplines, teleporters and more points of interest, with layers you can toggle to plan your matches.",
     title: "Interactive map",
     intro:
       "Camps, shops, ziplines, teleporters and other points on the map. Turn on the layers you need and click a marker to see what it is.",

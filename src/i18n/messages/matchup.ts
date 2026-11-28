@@ -2,7 +2,7 @@ import { pair } from "../pair";
 
 export const matchup = pair(
   {
-    metaTitle: "Enfrentamientos de Deadlock: qué comprar contra cada héroe",
+    metaTitle: "Counters de Deadlock: qué comprar contra cada héroe",
     metaDesc:
       "Elige dos héroes de Deadlock y mira quién gana el cara a cara, qué objetos rinden mejor contra el rival y qué builds encajan contra él.",
     title: "Enfrentamiento",

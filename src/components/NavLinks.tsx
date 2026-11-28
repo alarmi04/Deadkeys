@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/Icons";
 import { useLocale, useT } from "@/i18n/client";
-import { type NavMessages, buildsMenu, tierlistMenu, tools } from "@/lib/tools";
+import { type NavMessages, buildsMenu, tools } from "@/lib/tools";
 
 type MenuItem = { icon?: IconName; href: string; label: string; children?: { href: string; label: string }[] };
 
@@ -21,14 +21,12 @@ type NavEntry = { href: string; label: string } | { menu: Menu };
 
 function buildNav(t: NavMessages): NavEntry[] {
   const n = t.common.nav;
-  const tl = tierlistMenu(t);
   const bm = buildsMenu(t);
   return [
     { href: "/tracker", label: n.tracker },
     { href: "/heroes", label: n.heroes },
     { menu: { label: bm.label, items: bm.items, align: "left" } },
     { href: "/objetos", label: n.items },
-    { menu: { label: tl.label, items: tl.items, align: "left" } },
     { href: "/parches", label: n.patches },
     { menu: { label: n.tools, base: "/herramientas", items: tools(t), align: "right" } },
   ];

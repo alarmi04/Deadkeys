@@ -20,20 +20,22 @@ export default async function ToolsPage() {
   return (
     <main className="mx-auto max-w-[1320px] px-4 pb-8 sm:px-8">
       <PageHeader title={t.title} intro={t.intro} />
-      <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {tools(m).map((tool) => (
+      <ul className="keyboard mt-12" data-size="lg">
+        {tools(m).map((tool, i) => (
           <li key={tool.href}>
-            <Link
-              href={tool.href}
-              className="group flex h-full flex-col gap-4 border border-brass-dim bg-ox-deep p-6 no-underline transition-colors hover:border-brass"
-            >
-              <span className="grid size-14 place-items-center border border-brass-dim text-brass transition-colors group-hover:border-brass group-hover:bg-brass group-hover:text-ox-deep">
-                <Icon name={tool.icon} size={28} />
+            <Link href={tool.href} className="keytag group h-full">
+              <span className="keytag-no" aria-hidden="true">{i + 1}</span>
+              <span className="keytag-art !aspect-[16/9]">
+                <span className="grid size-20 place-items-center rounded-full border border-brass text-brass transition-colors group-hover:bg-brass group-hover:text-ox-deep">
+                  <Icon name={tool.icon} size={38} />
+                </span>
               </span>
-              <span className="font-display text-[1.7rem] leading-tight tracking-[0.1em] text-brass transition-colors group-hover:text-ivory">
-                {tool.label.toUpperCase()}
+              <span className="keytag-body items-center !gap-2 !pb-5 text-center">
+                <span className="font-display text-[1.5rem] font-bold leading-tight tracking-[0.08em] text-brass">
+                  {tool.label.toUpperCase()}
+                </span>
+                <span className="text-sm text-ivory-dim">{tool.description}</span>
               </span>
-              <span className="text-sm text-ivory-dim">{tool.description}</span>
             </Link>
           </li>
         ))}

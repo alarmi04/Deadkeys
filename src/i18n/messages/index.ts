@@ -12,8 +12,11 @@ import { builds } from "./builds";
 import { heroes } from "./heroes";
 import { home } from "./home";
 import { matchup } from "./matchup";
+import { lanes } from "./lanes";
+import { crosshair } from "./crosshair";
+import { plan } from "./plan";
 
-const parts = { common, home, heroes, builds, items, tierlist, patches, map, pages, matches, players, tracker, matchup };
+const parts = { common, home, heroes, builds, items, tierlist, patches, map, pages, matches, players, tracker, matchup, lanes, crosshair, plan };
 
 type Parts = typeof parts;
 export type Messages = { lang: Locale } & { [K in keyof Parts]: Parts[K]["es"] };

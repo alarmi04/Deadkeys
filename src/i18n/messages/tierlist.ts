@@ -4,7 +4,7 @@ export const tierlist = pair(
   {
     metaTitle: "Tier list de héroes de Deadlock por rango",
     metaDesc:
-      "Tier list de héroes de Deadlock calculada con partidas reales y filtrada por rango, actualizada con cada parche.",
+      "Tier list de Deadlock con los mejores héroes por rango, ordenados por su porcentaje de victorias en partidas reales de los últimos 30 días.",
     title: "Tier list por rango",
     intro: "Cómo rinden los héroes según el rango de la partida. Es una consulta: para hacer la tuya, usa la pestaña «Mi tier list».",
     loading: "Cargando héroes…",
@@ -12,6 +12,8 @@ export const tierlist = pair(
     heroesWhat: "los héroes",
     summary: (since: string, scope: string, matches: string) =>
       `Héroes ordenados por su porcentaje de victorias en partidas normales desde el ${since}${scope} (${matches} partidas). Cada fila marca un mínimo de victorias. Es solo estadística: no mide lo difícil que es un héroe, lo mucho que se juega ni su papel en equipo.`,
+    newbie: "¿Empiezas? Elige un héroe de las filas S o A: son los que más ganan ahora. Pulsa uno para ver cómo se juega.",
+    newbieTerm: "¿Qué son S, A, B…?",
     scopeRank: (name: string) => `, solo de rango ${name}`,
     scopeAll: ", de todos los rangos",
     boardAria: (rank: string | null) => `Tier list ${rank ? `del rango ${rank}` : "de todos los rangos"}`,
@@ -55,7 +57,7 @@ export const tierlist = pair(
   {
     metaTitle: "Deadlock Tier List by Rank (Best Heroes)",
     metaDesc:
-      "Deadlock hero tier list built from real match data and filtered by rank, updated with every patch.",
+      "Deadlock tier list with the best heroes by rank, ordered by their win rate in real matches over the last 30 days.",
     title: "Tier list by rank",
     intro: "How heroes perform depending on the match's rank. This one is for reference: to make your own, use the “My tier list” tab.",
     loading: "Loading heroes…",
@@ -63,6 +65,8 @@ export const tierlist = pair(
     heroesWhat: "heroes",
     summary: (since: string, scope: string, matches: string) =>
       `Heroes sorted by win rate in normal matches since ${since}${scope} (${matches} matches). Each row sets a minimum win rate. It's only statistics: it doesn't measure how hard a hero is, how often they're played or their team role.`,
+    newbie: "New to the game? Pick a hero from the S or A rows: they're winning the most right now. Click one to see how they play.",
+    newbieTerm: "What do S, A, B… mean?",
     scopeRank: (name: string) => `, ${name} rank only`,
     scopeAll: ", all ranks",
     boardAria: (rank: string | null) => `Tier list ${rank ? `for ${rank} rank` : "for all ranks"}`,

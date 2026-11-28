@@ -17,13 +17,14 @@ Two audiences, served with equal weight:
 
 A web app that turns the public Deadlock API (https://deadlock-api.com/) into readable pages: a player lookup with profiles, and meta statistics for heroes, items and leaderboards. Success means a player finds a profile or answers a meta question in a few seconds.
 
-Started as a personal project; now planned for public release (non-commercial). No monetization.
+Started as a personal project; now planned for public release. Monetized only with a Google AdSense strip on the home page, loaded after consent.
 
 ## Capabilities and Constraints
 
 - All data comes from `https://api.deadlock-api.com` (REST, public, no key). Static game assets (hero portraits, rank badges, item icons) are served by the API's own asset URLs.
 - Player data available: Steam profile search by name or account id (`/v1/players/steam-search`), Steam profiles (`/v1/players/steam`), match history (`/v1/players/{id}/match-history`), rank (`/v1/players/{id}/rank`), per-hero stats (`/v1/players/hero-stats`), teammate and enemy stats, and ingest status.
-- Meta data available: hero stats, item stats, synergies, counters, builds (`/v1/analytics/*`), regional leaderboards (`/v1/leaderboard/{region}`, updated hourly by Valve), active top matches (`/v1/matches/active`), patch notes (`/v2/patches`).
+- Meta data available: hero stats, item stats, synergies, counters, builds (`/v1/analytics/*`), regional leaderboards (`/v1/leaderboard/{region}`, updated hourly by Valve), active top matches (`/v1/matches/active`).
+- Patch notes come from Steam News (`ISteamNews/GetNewsForApp`, appid 1422450), which carries the full text of every update since late 2024; `/v2/patches` only returns the last 30 entries and its forum ones are truncated. Patches posted only on the official forum cannot be read (the forum serves a bot challenge).
 - Competitive scene: no Liquipedia data is fetched (removed to stay clear of its API terms). `/competitivo` only links out to Liquipedia (`https://liquipedia.net/deadlock`, CC BY-SA 3.0).
 - Rate limits: analytics endpoints share 200 req/min per IP; others 100 req/s. Busy queries can return 503/504 with `Retry-After`. Fetch on the server with caching rather than from the browser.
 - Match history is incomplete for players who are not friends with the API's bots; leaderboard entries carry candidate account ids, not one confirmed id.
@@ -31,7 +32,7 @@ Started as a personal project; now planned for public release (non-commercial). 
 
 ## Brand Commitments
 
-- Interface copy in Spanish (default, /es) and English (/en), each with its own URLs and hreflang. Hero, item and rank names stay as the game names them.
+- Interface copy in Spanish (default, /es) and English (/en), each with its own URLs and hreflang. Hero and rank names stay as the game names them; shop item names use the game's own translation for the page language.
 - Unofficial fan project: must not present itself as Valve's or as an official Deadlock product.
 
 ## Evidence on Hand

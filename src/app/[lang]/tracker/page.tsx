@@ -5,11 +5,13 @@ import type { Messages } from "@/i18n/messages";
 import { getMessages, getT } from "@/i18n/server";
 import { getFormat } from "@/i18n/server-format";
 import { pageMeta } from "@/lib/seo";
+import { heroArtStyle } from "@/lib/hero-art";
 import Image from "next/image";
 import Link from "@/components/Link";
 import { Suspense } from "react";
 import { ComparePicker } from "@/components/ComparePicker";
 import { HeroIcon } from "@/components/HeroIcon";
+import { TrophyIcon } from "@/components/Icons";
 import { PageHeader } from "@/components/PageHeader";
 import { PlayerProfile, loadProfile } from "@/components/PlayerProfile";
 import { RankLadder } from "@/components/RankLadder";
@@ -100,9 +102,12 @@ const rankNameOf = (ranks: Rank[], r: PlayerRank | null, unranked: string) => {
 
 export default async function TrackerPage({ searchParams }: PageProps<"/[lang]/tracker">) {
   const t = (await getT()).tracker;
+  const sp = await searchParams;
+  // Sin jugador elegido la página solo pide buscar: cabecera, pestañas y buscador van centrados.
+  const empty = !parseId(sp.a) && !parseId(sp.b);
   return (
     <main className="mx-auto max-w-[1320px] px-4 pb-16 sm:px-8">
-      <PageHeader title={t.title} intro={t.intro} />
+      <PageHeader title={t.title} intro={t.intro} centered={empty} />
       <Suspense fallback={<LoadingState label={t.loading} className="mt-8" />}>
         <Tracker searchParams={searchParams} />
       </Suspense>
@@ -194,7 +199,10 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/[lang]/trac
         />
       ))}
 
-      <nav aria-label={t.viewsAria} className="mt-8 grid max-w-2xl grid-cols-[repeat(3,auto)] border border-brass sm:grid-cols-3">
+      <nav
+        aria-label={t.viewsAria}
+        className={`mt-8 grid max-w-2xl grid-cols-[repeat(3,auto)] border border-brass sm:grid-cols-3 ${loaded.length === 0 ? "mx-auto" : ""}`}
+      >
         {VIEW_IDS.map((vid) => {
           const on = vid === view;
           const href =
@@ -221,7 +229,11 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/[lang]/trac
 
       {view === "comparar" ? (
         <>
-          <div className="mt-10 grid gap-8 md:grid-cols-[1fr_9rem_1fr] md:items-start md:gap-6">
+          <div
+            className={`mt-10 grid gap-8 md:grid-cols-[1fr_9rem_1fr] md:items-start md:gap-6 ${
+              loaded.length === 0 ? "deco-frame mx-auto max-w-5xl bg-[linear-gradient(180deg,var(--wine-raised),var(--ox))] px-6 py-10 sm:px-10 [&_.recent-list]:justify-center" : ""
+            }`}
+          >
             {(["a", "b"] as const).map((slot) => (
               <div
                 key={slot}
@@ -240,7 +252,10 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/[lang]/trac
                   {t.swap}
                 </Link>
               ) : (
-                <span className="font-display text-3xl tracking-[0.12em] text-brass-dim" aria-hidden="true">
+                <span
+                  className={`font-display tracking-[0.12em] ${loaded.length === 0 ? "text-5xl text-brass" : "text-3xl text-brass-dim"}`}
+                  aria-hidden="true"
+                >
                   VS
                 </span>
               )}
@@ -248,7 +263,7 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/[lang]/trac
           </div>
 
           {loaded.length === 0 ? (
-            <p className="mt-10 max-w-[64ch] text-ivory-dim">{t.compareEmpty}</p>
+            <p className="mx-auto mt-8 max-w-[64ch] text-center text-ivory-dim">{t.compareEmpty}</p>
           ) : (
             <>
               <Standing
@@ -275,7 +290,7 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/[lang]/trac
         </>
       ) : view === "clasificacion" ? (
         <>
-          <div className="mt-10 max-w-[40rem]">
+          <div className="mx-auto mt-10 max-w-[40rem] text-center [&_.recent-list]:justify-center">
             <PlayerSlot {...slotProps("a", t.highlightPlayer)} />
           </div>
           <Leaderboard
@@ -316,12 +331,9 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/[lang]/trac
             }
           />
         ) : (
-          <>
-            <div className="mt-10 max-w-[40rem]">
-              <PlayerSlot {...slotProps("a", t.searchPlayer)} />
-            </div>
-            <p className="mt-10 max-w-[64ch] text-ivory-dim">{t.soloEmpty}</p>
-          </>
+          <SearchStage ranks={ranks ?? []} text={t.soloEmpty} ladder={t.soloLadder}>
+            <PlayerSlot {...slotProps("a", t.searchPlayer)} />
+          </SearchStage>
         )
       )}
     </>
@@ -366,6 +378,10 @@ async function Leaderboard({
   // Si el jugador está en esta región, en qué página le toca (las entradas van por puesto).
   const herePage = here ? Math.floor(all.findIndex((e) => e.rank === here) / LB_PER_PAGE) + 1 : 0;
   const marks = player?.rank ? [{ slot: "a" as const, name: nameOf(player), badge: player.rank.badge }] : [];
+  // En la primera página los tres primeros van en un podio y la lista sigue desde el cuarto.
+  const podium = page === 1 ? rows.slice(0, 3) : [];
+  const listed = rows.slice(podium.length);
+  const entryHref = (rank: number) => `/tracker/ir?region=${region}&puesto=${rank}&lang=${m.lang}`;
 
   return (
     <>
@@ -451,8 +467,40 @@ async function Leaderboard({
         <p className="mt-6 text-ivory-dim">{l.empty}</p>
       ) : (
         <>
+          {podium.length > 0 && (
+            <ol className="podium mt-8">
+              {podium.map((e) => {
+                const main = byId.get(e.heroIds[0]);
+                return (
+                  <li key={e.rank} data-place={e.rank}>
+                    <Link href={entryHref(e.rank)} prefetch={false} className="keytag h-full" aria-label={l.viewAria(e.name, e.rank)}>
+                      <span className="keytag-no" aria-hidden="true">{num(e.rank)}</span>
+                      <span className="keytag-art hero-art-box">
+                        {main?.card ? (
+                          <Image src={main.card} alt="" fill sizes="300px" className="hero-art" style={heroArtStyle(main.id)} />
+                        ) : (
+                          <TrophyIcon size={48} />
+                        )}
+                      </span>
+                      <span className="keytag-body items-center !gap-2 text-center">
+                        <span className="keytag-title text-lg">
+                          {here === e.rank && <Mark slot="a" />} {e.name}
+                        </span>
+                        <span className="flex min-h-8 justify-center gap-1">
+                          {e.heroIds.slice(0, 3).map((id) => (
+                            <HeroIcon key={id} hero={byId.get(id)} size={32} />
+                          ))}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
           <ol className="panel mt-5">
-            {rows.map((e) => {
+            {listed.map((e) => {
               const me = here === e.rank;
               return (
                 <li
@@ -461,7 +509,7 @@ async function Leaderboard({
                   aria-current={me ? "true" : undefined}
                 >
                   <Link
-                    href={`/tracker/ir?region=${region}&puesto=${e.rank}&lang=${m.lang}`}
+                    href={entryHref(e.rank)}
                     prefetch={false}
                     className="group flex items-center gap-3 px-3 py-3 no-underline transition-colors hover:bg-wine/60 sm:gap-5 sm:px-6"
                     aria-label={l.viewAria(e.name, e.rank)}
@@ -538,6 +586,46 @@ function PagerLink({ href, rel, children }: { href: string | null; rel?: string;
   );
 }
 
+
+/* ---------- Escenario de búsqueda (sin jugador elegido) ---------- */
+
+/**
+ * Buscador centrado en un marco déco, con la escalera de insignias de rango debajo:
+ * enseña lo que se va a ver antes de buscar, en vez de un campo suelto en una esquina.
+ */
+function SearchStage({ ranks, text, ladder, children }: { ranks: Rank[]; text: string; ladder: string; children: React.ReactNode }) {
+  const badges = ranks
+    .filter((r) => r.tier > 0)
+    .sort((a, b) => a.tier - b.tier)
+    .map((r) => ({ tier: r.tier, name: r.name, src: r.images.large_webp ?? r.images.large }))
+    .filter((r) => r.src);
+  return (
+    <section className="deco-frame mx-auto mt-10 max-w-4xl bg-[linear-gradient(180deg,var(--wine-raised),var(--ox))] px-6 py-12 text-center sm:px-14">
+      <div className="mx-auto max-w-[40rem] [&_.recent-list]:justify-center">{children}</div>
+      <p className="mx-auto mt-8 max-w-[56ch] text-ivory-dim">{text}</p>
+      {badges.length > 0 && (
+        <figure className="mt-10 border-t border-brass-dim/60 pt-8">
+          <ol className="flex flex-wrap items-end justify-center gap-x-1.5 gap-y-3 sm:gap-x-3">
+            {badges.map((b, i) => (
+              <li key={b.tier} title={b.name}>
+                <Image
+                  src={b.src}
+                  alt={b.name}
+                  width={56}
+                  height={56}
+                  className="object-contain"
+                  // Cada insignia un poco mayor que la anterior: se lee como una escalera.
+                  style={{ width: 30 + i * 2.4, height: 30 + i * 2.4 }}
+                />
+              </li>
+            ))}
+          </ol>
+          <figcaption className="mt-4 text-sm text-ivory-dim">{ladder}</figcaption>
+        </figure>
+      )}
+    </section>
+  );
+}
 
 /* ---------- Huecos de jugador ---------- */
 

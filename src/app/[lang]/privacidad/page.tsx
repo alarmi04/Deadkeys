@@ -32,7 +32,7 @@ export default async function PrivacyPage() {
     >
       <LegalSection title="Responsable y contacto">
         <p>
-          DeadKeys es un proyecto personal sin ánimo de lucro. Para ejercer tus derechos o resolver cualquier duda sobre
+          DeadKeys es un proyecto personal. Para ejercer tus derechos o resolver cualquier duda sobre
           datos personales escribe a {mail}.
         </p>
       </LegalSection>
@@ -68,11 +68,12 @@ export default async function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Cookies y analítica">
+      <LegalSection title="Cookies, analítica y publicidad">
         <p>
-          DeadKeys no usa publicidad. Con tu <strong>consentimiento</strong> (art. 6.1.a del RGPD y art. 22.2 de la
-          LSSI) usa Google Analytics 4, un servicio de Google Ireland Limited, para medir qué páginas se visitan. Si
-          rechazas, o no respondes al aviso, no se carga ningún script de Google y no se instala ninguna cookie.
+          Con tu <strong>consentimiento</strong> (art. 6.1.a del RGPD y art. 22.2 de la LSSI) DeadKeys usa dos
+          servicios de Google Ireland Limited: Google Analytics 4, para medir qué páginas se visitan, y Google AdSense,
+          para mostrar anuncios. Si rechazas, o no respondes al aviso, no se carga ningún script de Google y no se
+          instala ninguna cookie.
         </p>
         <ul>
           <li>
@@ -81,16 +82,28 @@ export default async function PrivacyPage() {
           <li>
             <strong>_ga_*</strong>: mantiene el estado de la sesión. Caduca a los 2 años.
           </li>
+          <li>
+            <strong>__gads, __gpi, __eoi</strong>: las usa AdSense para mostrar y medir anuncios y evitar fraudes.
+            Caducan en un máximo de 13 meses.
+          </li>
         </ul>
         <p>
           Google Analytics recibe tu dirección IP (que se anonimiza), tu navegador, tu dispositivo y las páginas que
-          visitas. Está configurado sin señales de publicidad ni personalización de anuncios. Google puede transferir
+          visitas. Analytics está configurado sin señales de publicidad. Google puede transferir
           datos a Estados Unidos con las garantías que ofrece (Marco de Privacidad de Datos UE-EE. UU. y cláusulas
           contractuales tipo). Los datos de analítica se conservan un máximo de 2 meses.
         </p>
         <p>
+          Google y sus socios publicitarios pueden usar cookies para mostrar anuncios basados en tus visitas a este y a
+          otros sitios. Puedes desactivar la personalización en{" "}
+          <a href="https://adssettings.google.com/" className={A} target="_blank" rel="noopener noreferrer">
+            la configuración de anuncios de Google
+          </a>
+          .
+        </p>
+        <p>
           Puedes cambiar tu decisión en cualquier momento con el enlace «Cookies» del pie de página: al rechazar se
-          borran las cookies de Google Analytics. Tu elección se guarda en el almacenamiento local de tu navegador.
+          borran las cookies de Google. Tu elección se guarda en el almacenamiento local de tu navegador.
           Más información en{" "}
           <a
             href="https://policies.google.com/technologies/partner-sites"
@@ -105,8 +118,9 @@ export default async function PrivacyPage() {
         <p>
           La única información que se guarda en tu navegador (almacenamiento local) es la tier list que montas en la
           herramienta de tier lists, para que no se pierda al recargar, y los últimos jugadores que consultas en el
-          tracker (nombre, ID y avatar), para que puedas volver a ellos con un clic. Se queda en tu dispositivo, no se
-          envía a ningún servidor y puedes borrarla desde los ajustes del navegador.
+          tracker (nombre, ID y avatar), para que puedas volver a ellos con un clic, además de cuál es la última
+          actualización de la web cuyas novedades ya has visto. Se queda en tu dispositivo, no se envía a ningún
+          servidor y puedes borrarla desde los ajustes del navegador.
         </p>
       </LegalSection>
 

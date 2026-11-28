@@ -1,3 +1,4 @@
+import { USER_AGENT } from "@/lib/api";
 import { cached } from "@/lib/cache";
 
 const API = "https://api.deadlock-api.com";
@@ -92,7 +93,7 @@ const pt = (e: RawPos): Pt => ({ u: r4(e.left_relative), v: r4(e.top_relative) }
 /** GET que devuelve null si falla: los datos extra no deben tumbar el mapa. */
 async function getOptional<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${API}${path}`, { headers: { accept: "application/json" } });
+    const res = await fetch(`${API}${path}`, { headers: { accept: "application/json", "user-agent": USER_AGENT } });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;
@@ -134,7 +135,7 @@ const BUFF_LABELS: Record<string, { label: string; icon: string }> = {
 export const getMapDetail = cached("getMapDetail", "days", async (): Promise<MapDetail> => {
   const [raw, generic, misc, iconList] = await Promise.all([
     (async () => {
-      const res = await fetch(`${API}/v1/assets/map`, { headers: { accept: "application/json" } });
+      const res = await fetch(`${API}/v1/assets/map`, { headers: { accept: "application/json", "user-agent": USER_AGENT } });
       if (!res.ok) throw new Error(`Deadlock API ${res.status} en /v1/assets/map`);
       return (await res.json()) as RawMap;
     })(),

@@ -18,7 +18,7 @@ export function PrivacyEn() {
     >
       <LegalSection title="Controller and contact">
         <p>
-          DeadKeys is a personal, non-profit project. To exercise your rights or resolve any question about personal
+          DeadKeys is a personal project. To exercise your rights or resolve any question about personal
           data, write to {mail}.
         </p>
       </LegalSection>
@@ -53,11 +53,11 @@ export function PrivacyEn() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Cookies and analytics">
+      <LegalSection title="Cookies, analytics and advertising">
         <p>
-          DeadKeys does not use advertising. With your <strong>consent</strong> (art. 6.1.a GDPR) it uses Google
-          Analytics 4, a service of Google Ireland Limited, to measure which pages are visited. If you reject, or do not
-          answer the notice, no Google script is loaded and no cookie is set.
+          With your <strong>consent</strong> (art. 6.1.a GDPR) DeadKeys uses two services of Google Ireland Limited:
+          Google Analytics 4, to measure which pages are visited, and Google AdSense, to show ads. If you reject, or do
+          not answer the notice, no Google script is loaded and no cookie is set.
         </p>
         <ul>
           <li>
@@ -66,16 +66,28 @@ export function PrivacyEn() {
           <li>
             <strong>_ga_*</strong>: keeps session state. Expires after 2 years.
           </li>
+          <li>
+            <strong>__gads, __gpi, __eoi</strong>: used by AdSense to show and measure ads and prevent fraud. Expire
+            after 13 months at most.
+          </li>
         </ul>
         <p>
-          Google Analytics receives your IP address (anonymized), browser, device and the pages you visit. It is set up
-          without advertising signals or ad personalization. Google may transfer data to the United States under the
+          Google Analytics receives your IP address (anonymized), browser, device and the pages you visit. Analytics is set up
+          without advertising signals. Google may transfer data to the United States under the
           safeguards it provides (EU-US Data Privacy Framework and standard contractual clauses). Analytics data is
           kept for 2 months at most.
         </p>
         <p>
+          Google and its advertising partners may use cookies to show ads based on your visits to this and other sites.
+          You can turn off personalization in{" "}
+          <a href="https://adssettings.google.com/" className={A} target="_blank" rel="noopener noreferrer">
+            Google ad settings
+          </a>
+          .
+        </p>
+        <p>
           You can change your choice at any time with the &ldquo;Cookies&rdquo; link in the footer: rejecting deletes
-          the Google Analytics cookies. Your choice is stored in your browser&apos;s local storage. More information on{" "}
+          the Google cookies. Your choice is stored in your browser&apos;s local storage. More information on{" "}
           <a
             href="https://policies.google.com/technologies/partner-sites"
             className={A}
@@ -89,8 +101,8 @@ export function PrivacyEn() {
         <p>
           The only information stored in your browser (local storage) is the tier list you build in the tier list tool,
           so it isn&apos;t lost on reload, and the last players you looked up in the tracker (name, ID and avatar), so you can
-          go back to them with one click. It stays on your device, is not sent to any server and you can delete it from
-          your browser settings.
+          go back to them with one click, plus which site update&apos;s news you have already seen. It stays on your
+          device, is not sent to any server and you can delete it from your browser settings.
         </p>
       </LegalSection>
 

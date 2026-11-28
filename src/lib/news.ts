@@ -17,6 +17,18 @@ const RELEASE: { id: string; date: string; items: Item[] } = {
   date: "2026-11-28",
   items: [
     {
+      icon: "hammer",
+      href: "/builds",
+      es: { title: "Builds por rango", text: "Filtra las builds por el rango de quien las creó." },
+      en: { title: "Builds by rank", text: "Filter builds by the rank of the player who made them." },
+    },
+    {
+      icon: "user",
+      href: "/tracker",
+      es: { title: "Perfiles de jugador", text: "Mira de un vistazo la racha de las últimas partidas." },
+      en: { title: "Player profiles", text: "See your recent match form at a glance." },
+    },
+    {
       icon: "swords",
       href: "/herramientas/lineas",
       es: { title: "Líneas", text: "Dúo contra dúo: ventaja de almas minuto a minuto, mejores compañeros y rivales más difíciles." },

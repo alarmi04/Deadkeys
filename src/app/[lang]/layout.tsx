@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Josefin_Sans, Poiret_One } from "next/font/google";
 import { notFound } from "next/navigation";
+import Script from "next/script";
 import { Suspense } from "react";
 import { CookieConsent, CookieSettingsButton } from "@/components/CookieConsent";
 import { JsonLd } from "@/components/JsonLd";
@@ -10,7 +11,7 @@ import { MobileNav, NavLinks } from "@/components/NavLinks";
 import { I18nProvider } from "@/i18n/client";
 import { OG_LOCALE, isLocale, locales } from "@/i18n/config";
 import { getMessages } from "@/i18n/server";
-import { ADSENSE_CLIENT, CONTACT_EMAIL, SITE_URL, absoluteUrl } from "@/lib/site";
+import { ADSENSE_CLIENT, CF_BEACON_TOKEN, CONTACT_EMAIL, SITE_URL, absoluteUrl } from "@/lib/site";
 import "../globals.css";
 
 const josefin = Josefin_Sans({
@@ -153,6 +154,15 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           </footer>
           <CookieConsent />
         </I18nProvider>
+        {/* Cloudflare Web Analytics: sin cookies, por eso no espera al consentimiento. Solo en producción. */}
+        {process.env.NODE_ENV === "production" && (
+          <Script
+            type="module"
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon={JSON.stringify({ token: CF_BEACON_TOKEN })}
+            strategy="afterInteractive"
+          />
+        )}
       </body>
     </html>
   );

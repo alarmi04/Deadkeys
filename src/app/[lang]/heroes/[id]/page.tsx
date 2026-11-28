@@ -43,7 +43,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/heroes/[id
   if (!Number.isInteger(heroId) || heroId <= 0) return { title: t.notFound, robots: { index: false } };
   const [detail, heroes] = await Promise.all([safe(getHeroDetail(heroId, lang)), safe(getHeroes())]);
   const hero = heroes?.find((h) => h.id === heroId);
-  if (!detail) return { title: hero ? hero.name : t.fallbackTitle, robots: { index: false } };
+  // Un fallo puntual de la API no debe sacar la ficha del índice: solo se marca noindex si el héroe no existe.
+  if (!detail) return { title: hero ? hero.name : t.fallbackTitle, robots: heroes && !hero ? { index: false } : undefined };
   const intro = [detail.role, detail.playstyle].filter(Boolean).join(". ");
   return pageMeta({
     lang,
@@ -55,7 +56,13 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/heroes/[id
 }
 
 export default async function HeroPage({ params, searchParams }: PageProps<"/[lang]/heroes/[id]">) {
-  const t = (await getT()).heroes.detail;
+  const m = await getT();
+  const t = m.heroes.detail;
+  // El 404 se decide antes del Suspense: dentro, la respuesta ya habría salido con un 200.
+  const heroId = Number((await params).id);
+  if (!Number.isInteger(heroId) || heroId <= 0) notFound();
+  const heroes = await safe(getHeroes());
+  if (heroes && !heroes.some((h) => h.id === heroId) && !(await safe(getHeroDetail(heroId, m.lang)))) notFound();
   return (
     <main className="mx-auto max-w-[1320px] px-4 pb-8 sm:px-8">
       <Suspense fallback={<LoadingState label={t.loading} className="mt-10" />}>

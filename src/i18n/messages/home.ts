@@ -2,7 +2,7 @@ import { pair } from "../pair";
 
 export const home = pair(
   {
-    metaTitle: "Deadlock: estadísticas, tier list y builds",
+    metaTitle: "Stats de Deadlock: tier list y builds",
     eyebrow: "El archivo de la ciudad",
     h1: "Estadísticas de Deadlock",
     intro: "Estadísticas no oficiales de Deadlock: busca a cualquier jugador o consulta qué héroes ganan este mes.",

@@ -28,7 +28,7 @@ const STATIC: { path: string; changeFrequency: Freq; priority: number }[] = [
 ];
 
 /** Una entrada por idioma, cada una con sus alternativas hreflang. */
-function entries(path: string, changeFrequency: Freq, priority: number): MetadataRoute.Sitemap {
+function entries(path: string, changeFrequency: Freq, priority: number, lastModified?: string): MetadataRoute.Sitemap {
   const languages: Record<string, string> = {};
   for (const l of locales) languages[l] = absoluteUrl(localePath(l, path));
   languages["x-default"] = absoluteUrl(localePath(defaultLocale, path));
@@ -36,6 +36,7 @@ function entries(path: string, changeFrequency: Freq, priority: number): Metadat
     url: absoluteUrl(localePath(l, path)),
     changeFrequency,
     priority,
+    lastModified,
     alternates: { languages },
   }));
 }
@@ -50,6 +51,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .filter((i) => i.type === "upgrade" && i.inShop)
       .flatMap((i) => entries(`/objetos/${i.id}`, "weekly", 0.6)),
     // El más reciente ya está en /parches.
-    ...(patches ?? []).slice(1).flatMap((p) => entries(`/parches/${p.id}`, "yearly", 0.4)),
+    ...(patches ?? []).slice(1).flatMap((p) => entries(`/parches/${p.id}`, "yearly", 0.4, p.date)),
   ];
 }

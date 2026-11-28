@@ -8,9 +8,11 @@
  *   NEXT_PUBLIC_ADSENSE_SLOT   ID numérico del bloque de anuncios de la portada; sin él no se pinta la franja
  */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "deadkeys.deadlock@gmail.com";
-// El valor por defecto es el dominio real: si falta la variable en el build, canonical, sitemap y
-// robots.txt no deben apuntar a un dominio ajeno.
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://deadkeys.app";
+// El valor por defecto es el dominio real: si en el build la variable falta, no es una URL o es un
+// dominio de ejemplo, canonical, sitemap y robots.txt no deben apuntar a un dominio ajeno.
+const RAW_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
+export const SITE_URL =
+  /^https?:\/\//.test(RAW_SITE_URL) && !RAW_SITE_URL.includes("example.com") ? RAW_SITE_URL : "https://deadkeys.app";
 export const LAST_UPDATED = { es: "28 de noviembre de 2026", en: "November 28, 2026" } as const;
 
 /** URL absoluta de una ruta del sitio (sin barra final duplicada). */
@@ -47,6 +49,9 @@ export function clip(text: string, max = 158): string {
 // Se valida el formato porque el ID se inserta en un script en línea.
 const RAW_GA_ID = (process.env.NEXT_PUBLIC_GA_ID || "G-TPR3HP954C").trim();
 export const GA_ID = /^G-[A-Z0-9]{4,20}$/.test(RAW_GA_ID) ? RAW_GA_ID : "";
+
+/** Token de Cloudflare Web Analytics. Es público: viaja en el HTML. */
+export const CF_BEACON_TOKEN = "82541a4794eb434a900824ad898b245d";
 
 /** Editor de Google AdSense. Es público: viaja en el HTML y en /ads.txt (public/ads.txt). */
 export const ADSENSE_CLIENT = "ca-pub-7668781420020248";

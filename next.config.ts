@@ -6,15 +6,17 @@ const isDev = process.env.NODE_ENV === "development";
 const ads =
   "https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com";
 
-// CSP sin nonce (compatible con el renderizado estático). Analytics y AdSense solo se cargan tras el consentimiento.
+// CSP sin nonce (compatible con el renderizado estático). Google Analytics y AdSense solo se cargan tras el
+// consentimiento. cloudflareinsights.com es Cloudflare Web Analytics (sin cookies): su script lo inserta
+// Cloudflare al activarlo en el panel.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com ${ads}${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://static.cloudflareinsights.com ${ads}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   // Avatares de Steam, recursos de la API e imágenes de las notas de parche se cargan directamente.
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://api.deadlock-api.com ${ads}`,
+  `connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://api.deadlock-api.com https://cloudflareinsights.com ${ads}`,
   `frame-src 'self' ${ads}`,
   "object-src 'none'",
   "base-uri 'self'",
@@ -37,6 +39,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   /* config options here */
   poweredByHeader: false,
+  // Sin metadata en streaming: título, canonical y hreflang van siempre en el <head> (Google ignora el
+  // canonical y el hreflang del <body>). Los datos de generateMetadata salen de la caché.
+  htmlLimitedBots: /.*/,
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

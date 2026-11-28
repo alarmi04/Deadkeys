@@ -106,6 +106,17 @@ export function PrivacyEn() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Cookieless visit statistics">
+        <p>
+          DeadKeys uses Cloudflare Web Analytics, by Cloudflare, Inc., to count visits and measure loading speed. It
+          sets no cookies, stores nothing in your browser and does not follow you across sites. Cloudflare receives the
+          technical data of the visit (such as the page, the referring page, browser, device, country and loading times)
+          and may process it in the United States. DeadKeys only sees aggregated statistics. The legal basis is the
+          legitimate interest in knowing how much the site is used and keeping it working well (art. 6.1.f GDPR), and
+          you can object by writing to {mail}.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Third-party services">
         <p>
           To display the page, images are loaded from third-party servers, which receive your IP address and the usual

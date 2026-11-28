@@ -2,7 +2,7 @@ import { pair } from "../pair";
 
 export const plan = pair(
   {
-    metaTitle: "Plan de partida de Deadlock: jungla, cajas, urna, grieta y Mid Boss minuto a minuto",
+    metaTitle: "Plan de partida de Deadlock: tiempos y almas",
     metaDesc:
       "El horario de una partida de Deadlock: cuándo aparecen la jungla, las cajas, el buff del puente, la urna de almas, la grieta inestable y el Mid Boss, y cuántas almas da cada cosa.",
     title: "Plan de partida",
@@ -95,7 +95,7 @@ export const plan = pair(
     creditAfter: ". Pueden cambiar con cada parche.",
   },
   {
-    metaTitle: "Deadlock game plan: jungle, crates, urn, rift and Mid Boss minute by minute",
+    metaTitle: "Deadlock game plan: spawn timers and souls",
     metaDesc:
       "The schedule of a Deadlock match: when jungle camps, crates, the bridge buff, the Soul Urn, the Unstable Rift and the Mid Boss spawn, and how many souls each gives.",
     title: "Game plan",

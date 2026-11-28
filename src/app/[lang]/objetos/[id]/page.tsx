@@ -37,7 +37,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/objetos/[i
   if (!Number.isInteger(itemId) || itemId <= 0) return { title: t.notFound, robots: { index: false } };
   const [items, info] = await Promise.all([safe(getItems(lang)), safe(getItemInfo(itemId, lang))]);
   const item = items?.find((i) => i.id === itemId && i.type === "upgrade" && i.inShop);
-  if (!item) return { title: t.fallbackTitle, robots: { index: false } };
+  // Un fallo puntual de la API no debe sacar la ficha del índice: solo se marca noindex si el objeto no existe.
+  if (!item) return { title: t.fallbackTitle, robots: items ? { index: false } : undefined };
   const slot = (item.slot && m.common.slotNames[item.slot]) || t.genericItem;
   const stats = (info?.properties ?? []).slice(0, 3).map((p) => `${p.label} ${p.value}`).join(", ");
   const text = info?.description.replace(/<[^>]+>/g, "").trim() || (stats ? t.statsFallback(stats) : "") || item.quip || "";
@@ -62,7 +63,13 @@ const MIN_HERO = 100;
 const MIN_ENEMY = 200;
 
 export default async function ItemPage({ params }: PageProps<"/[lang]/objetos/[id]">) {
-  const t = (await getT()).items.detail;
+  const m = await getT();
+  const t = m.items.detail;
+  // El 404 se decide antes del Suspense: dentro, la respuesta ya habría salido con un 200.
+  const itemId = Number((await params).id);
+  if (!Number.isInteger(itemId) || itemId <= 0) notFound();
+  const items = await safe(getItems(m.lang));
+  if (items && !items.some((i) => i.id === itemId && i.type === "upgrade" && i.inShop)) notFound();
   return (
     <main className="mx-auto max-w-[1100px] px-4 pb-12 sm:px-8">
       <Suspense fallback={<LoadingState label={t.loading} className="mt-10" />}>

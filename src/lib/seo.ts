@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { OG_LOCALE, languageAlternates, localePath, locales, type Locale } from "@/i18n/config";
+import { getMessages } from "@/i18n/server";
 
 type Opts = {
   lang: Locale;
@@ -23,6 +24,7 @@ export function pageMeta({ lang, path, title, description, images, noindex }: Op
     alternates: noindex ? undefined : { canonical: url, languages: languageAlternates(path) },
     openGraph: {
       type: "website",
+      siteName: getMessages(lang).common.siteName,
       title,
       description,
       url,
@@ -31,7 +33,8 @@ export function pageMeta({ lang, path, title, description, images, noindex }: Op
       images: ogImages,
     },
     twitter: {
-      card: "summary_large_image",
+      // Las imágenes propias (retrato de héroe, icono de objeto) no son apaisadas: la grande las recortaría.
+      card: images?.length ? "summary" : "summary_large_image",
       title,
       description,
       images: ogImages.map((i) => i.url),

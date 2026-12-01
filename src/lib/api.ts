@@ -16,6 +16,18 @@ export class ApiError extends Error {
   }
 }
 
+/** Límite de peticiones o fallo del servidor: suele ser pasajero, así que merece otro intento. */
+function isTransient(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/** Descarta la respuesta fallida y espera un poco antes de reintentar. */
+async function beforeRetry(res: Response): Promise<void> {
+  // Un cuerpo sin leer deja la conexión ocupada en Workers.
+  await res.body?.cancel().catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+
 export async function get<T>(path: string, retries = 1): Promise<T> {
   let res: Response;
   try {
@@ -26,6 +38,10 @@ export async function get<T>(path: string, retries = 1): Promise<T> {
     // Corte de red o respuesta truncada (JSON incompleto): se reintenta una vez antes de rendirse.
     if (retries > 0) return get<T>(path, retries - 1);
     throw e;
+  }
+  if (retries > 0 && isTransient(res.status)) {
+    await beforeRetry(res);
+    return get<T>(path, retries - 1);
   }
   // El principio del cuerpo ayuda a diagnosticar rechazos (p. ej. páginas de error del firewall de la API).
   const body = (await res.text().catch(() => "")).replace(/\s+/g, " ");
@@ -1003,11 +1019,17 @@ const getPoolAuthors = cached("getPoolAuthors", "fiveHours", async (heroId: numb
   const query = ids
     .map((id) => `b${id}:hero_builds(where:{build_id:${id},only_latest:true},limit:1){hero_build{hero_build_id author_account_id}}`)
     .join(" ");
-  const res = await fetch(`${API}/v1/graphql`, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json", "user-agent": USER_AGENT },
-    body: JSON.stringify({ query: `{${query}}` }),
-  });
+  const request = () =>
+    fetch(`${API}/v1/graphql`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json", "user-agent": USER_AGENT },
+      body: JSON.stringify({ query: `{${query}}` }),
+    });
+  let res = await request();
+  if (isTransient(res.status)) {
+    await beforeRetry(res);
+    res = await request();
+  }
   if (!res.ok) throw new ApiError(res.status, "/v1/graphql");
   const { data, errors } = (await res.json()) as Raw;
   // Un error de GraphQL llega con estado 200: se lanza para no dejar en caché un resultado incompleto.
@@ -1373,7 +1395,10 @@ export async function getPlayerHeroStats(accountId: number): Promise<PlayerHeroS
 export async function safe<T>(p: Promise<T>): Promise<T | null> {
   try {
     return await p;
-  } catch {
+  } catch (e) {
+    // Sin este registro no se sabe en producción por qué una sección sale vacía o como no disponible.
+    // El mensaje va como texto: los logs de Workers solo muestran el stack si se pasa el Error tal cual.
+    console.error(`Carga fallida: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }

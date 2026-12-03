@@ -60,10 +60,10 @@ export const heroes = pair(
       early: "Inicio",
       mid: "Mitad",
       late: "Final",
-      seeBuilds: (name: string) => `Ver todas las builds de ${name}`,
-      builds: "Builds de la comunidad",
+      builds: "Build recomendada",
+      moreBuilds: "+ Builds",
       buildsIntro: (name: string) =>
-        `Las builds de ${name} más jugadas en los últimos 7 días, con su porcentaje de victorias real. Filtra por el rango de quien creó la build.`,
+        `La build de ${name} más jugada en los últimos 7 días, fase a fase en el orden en que se compra.`,
       synergy: "Combina bien con",
       synergyTitle: (name: string, pct: string, lift: string, n: string) =>
         `Con ${name}: ${pct} de victorias en ${n} partidas, ${lift} puntos más de lo esperado`,
@@ -197,10 +197,10 @@ export const heroes = pair(
       early: "Early",
       mid: "Mid",
       late: "Late",
-      seeBuilds: (name: string) => `See all ${name} builds`,
-      builds: "Community builds",
+      builds: "Recommended build",
+      moreBuilds: "+ Builds",
       buildsIntro: (name: string) =>
-        `The most played ${name} builds over the last 7 days, with their real win rate. Filter by the build author's rank.`,
+        `The most played ${name} build of the last 7 days, phase by phase in buying order.`,
       synergy: "Pairs well with",
       synergyTitle: (name: string, pct: string, lift: string, n: string) =>
         `With ${name}: ${pct} win rate over ${n} matches, ${lift} points above expected`,

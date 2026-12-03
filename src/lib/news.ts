@@ -13,50 +13,20 @@ type Text = { title: string; text: string };
 type Item = { icon: IconName; href: string } & Record<Locale, Text>;
 
 const RELEASE: { id: string; date: string; items: Item[] } = {
-  id: "2026-11-28",
-  date: "2026-11-28",
+  id: "2026-12-03",
+  date: "2026-12-03",
   items: [
-    {
-      icon: "hammer",
-      href: "/builds",
-      es: { title: "Builds por rango", text: "Filtra las builds por el rango de quien las creó." },
-      en: { title: "Builds by rank", text: "Filter builds by the rank of the player who made them." },
-    },
-    {
-      icon: "user",
-      href: "/tracker",
-      es: { title: "Perfiles de jugador", text: "Mira de un vistazo la racha de las últimas partidas." },
-      en: { title: "Player profiles", text: "See your recent match form at a glance." },
-    },
-    {
-      icon: "swords",
-      href: "/herramientas/lineas",
-      es: { title: "Líneas", text: "Dúo contra dúo: ventaja de almas minuto a minuto, mejores compañeros y rivales más difíciles." },
-      en: { title: "Lanes", text: "Duo vs duo: soul lead minute by minute, best partners and hardest opponents." },
-    },
-    {
-      icon: "target",
-      href: "/herramientas/mira",
-      es: { title: "Editor de miras", text: "Diseña tu mira y copia el código para importarla en el juego." },
-      en: { title: "Crosshair editor", text: "Design your crosshair and copy the code to import it in game." },
-    },
-    {
-      icon: "clock",
-      href: "/herramientas/plan",
-      es: { title: "Plan de partida", text: "Cuándo aparecen la jungla, las cajas y los buffs, y cuándo se toman los objetivos." },
-      en: { title: "Game plan", text: "When jungle camps, crates and buffs spawn, and when objectives fall." },
-    },
     {
       icon: "users",
       href: "/heroes",
-      es: { title: "Fichas de héroe renovadas", text: "Resumen en pocas palabras, orden de habilidades y cambios de balance, en pestañas." },
-      en: { title: "New hero pages", text: "A plain-words summary, ability order and balance changes, organised in tabs." },
+      es: { title: "Build recomendada", text: "Cada héroe muestra su build más jugada, fase a fase." },
+      en: { title: "Recommended build", text: "Each hero shows its most played build, phase by phase." },
     },
     {
-      icon: "scroll",
-      href: "/parches",
-      es: { title: "Parches", text: "Qué héroes se buffean y nerfean en cada parche, también en los anteriores." },
-      en: { title: "Patches", text: "Which heroes get buffed or nerfed in each patch, including past ones." },
+      icon: "trophy",
+      href: "/builds",
+      es: { title: "Podio de builds", text: "Las tres builds más jugadas de la semana con cualquier héroe, arriba del todo." },
+      en: { title: "Builds podium", text: "The three most played builds of the week on any hero, right at the top." },
     },
   ],
 };

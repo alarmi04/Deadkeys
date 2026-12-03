@@ -5,6 +5,8 @@ import type { Messages } from "@/i18n/messages";
 import { getMessages, getT } from "@/i18n/server";
 import { getFormat } from "@/i18n/server-format";
 import { pageMeta } from "@/lib/seo";
+import { heroArtStyle } from "@/lib/hero-art";
+import Image from "next/image";
 import { Suspense } from "react";
 import { RankFilter } from "@/components/RankFilter";
 import { type BrowserBadge, type BrowserHero, type BrowserItem, BuildBrowser } from "@/components/BuildBrowser";
@@ -12,7 +14,10 @@ import { FilterLink, FilterResults, FilterScope, HeroCombobox, PendingNote } fro
 import { PageHeader } from "@/components/PageHeader";
 import { Unavailable } from "@/components/Unavailable";
 import {
+  type BuildDetail,
+  type BuildStat,
   type Rank,
+  getBuildStats,
   getBuildStatsByAuthorRank,
   getBuilds,
   getHeroStats,
@@ -37,6 +42,8 @@ const ROMAN_SUB = ["", "I", "II", "III", "IV", "V", "VI"];
 const SHOWN = 30;
 /** Por debajo de este número de partidas el porcentaje es ruido: al ordenar por victorias van al final. */
 const MIN_MATCHES = 20;
+/** Puestos del podio: las builds más jugadas de todos los héroes, sin filtros. */
+const PODIUM = 3;
 
 type Sort = "partidas" | "winrate";
 type Filters = { hero: number | null; tier: number | null; build: number | null; sort: Sort };
@@ -89,6 +96,8 @@ async function BuildsView({ searchParams }: { searchParams: PageProps<"/[lang]/b
   const stats = safe(getBuildStatsByAuthorRank(heroParam, tierParam));
   const rows = stats.then((s) => (s && s.builds.length > 0 ? loadRows(s, f) : null));
   const items = safe(getItems(m.lang));
+  // El podio no depende de los filtros. Sin filtros, sus builds son las primeras de la lista y salen de la caché.
+  const podium = safe(loadPodium());
   const [heroes, ranks, heroStats] = await Promise.all([safe(getHeroes()), safe(getRanks()), safe(getHeroStats())]);
 
   const playable = new Set(heroStats?.stats.map((s) => s.heroId));
@@ -99,11 +108,16 @@ async function BuildsView({ searchParams }: { searchParams: PageProps<"/[lang]/b
   const rankOptions = (ranks ?? []).filter((r) => r.tier > 0).sort((a, b) => a.tier - b.tier);
 
   const heroById = Object.fromEntries((heroes ?? []).map((h) => [h.id, { id: h.id, name: h.name, small: h.small }]));
+  const heroCards = Object.fromEntries((heroes ?? []).map((h) => [h.id, { name: h.name, card: h.card }]));
   const rank = rankOptions.find((r) => r.tier === f.tier) ?? null;
 
   return (
     <FilterScope>
-      <div className="mt-8 flex flex-col gap-4 border-y border-brass-dim py-5">
+      <Suspense fallback={<PodiumSkeleton />}>
+        <Podium podium={podium} heroes={heroCards} />
+      </Suspense>
+
+      <div className="mt-10 flex flex-col gap-4 border-y border-brass-dim py-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <HeroCombobox key={f.hero ?? "todos"} heroes={heroOptions} value={f.hero} tier={f.tier} />
           <PendingNote />
@@ -140,6 +154,106 @@ async function BuildsView({ searchParams }: { searchParams: PageProps<"/[lang]/b
         </Suspense>
       </FilterResults>
     </FilterScope>
+  );
+}
+
+type PodiumEntry = { stat: BuildStat; detail: BuildDetail | null; author: string | null };
+
+/** Las builds más jugadas de todos los héroes en los últimos 7 días, con su detalle y autor. */
+async function loadPodium(): Promise<PodiumEntry[]> {
+  const top = (await getBuildStats(null)).builds.slice(0, PODIUM);
+  const details = await getBuilds(top.map((b) => b.buildId));
+  const names = (await safe(getPlayerNames([...details.values()].map((d) => d.authorId)))) ?? {};
+  return top.map((stat) => {
+    const detail = details.get(stat.buildId) ?? null;
+    return { stat, detail, author: detail ? (names[detail.authorId] ?? null) : null };
+  });
+}
+
+async function Podium({
+  podium: podiumPromise,
+  heroes,
+}: {
+  podium: Promise<PodiumEntry[] | null>;
+  heroes: Record<number, { name: string; card: string }>;
+}) {
+  const t = (await getT()).builds;
+  const { pct, compact, num } = await getFormat();
+  const podium = await podiumPromise;
+  // Sin datos no ocupa sitio: la lista de abajo ya explica si la API no responde.
+  if (!podium || podium.length === 0) return null;
+  return (
+    <section aria-labelledby="podio-titulo" className="mt-10">
+      <h2 id="podio-titulo" className="section-title">{t.podium.title}</h2>
+      <p className="mt-2 max-w-[64ch] text-sm text-ivory-dim">{t.podium.intro}</p>
+      <ol className="build-podium mt-6">
+        {podium.map(({ stat, detail, author }, i) => {
+          const hero = heroes[stat.heroId];
+          return (
+            <li key={stat.buildId} data-place={i + 1}>
+              <FilterLink
+                href={href({ hero: stat.heroId, tier: null, build: stat.buildId, sort: "partidas" }, {})}
+                className="build-podium-link group"
+              >
+                <span className="build-podium-art hero-art-box">
+                  {hero?.card && (
+                    <Image src={hero.card} alt="" fill sizes="144px" className="hero-art" style={heroArtStyle(stat.heroId)} />
+                  )}
+                </span>
+                <span className="build-podium-info">
+                  <span className="sr-only">{t.podium.place(i + 1)}</span>
+                  <span className="line-clamp-2 text-lg leading-snug font-semibold break-words text-ivory group-hover:text-brass">
+                    {detail?.name || t.browser.buildN(stat.buildId)}
+                  </span>
+                  <span className="text-sm text-ivory-dim">
+                    {hero?.name ?? t.unknownHero(stat.heroId)}
+                    {author && `${t.browser.by}${author}`}
+                  </span>
+                  <span className="build-podium-stats">
+                    <span>
+                      <span className="block text-xs text-ivory-dim">{t.browser.wins}</span>
+                      <span className={`text-xl font-bold tabular-nums ${stat.winRate >= 0.5 ? "text-win" : "text-loss"}`}>
+                        {pct(stat.winRate)}
+                      </span>
+                    </span>
+                    <span>
+                      <span className="block text-xs text-ivory-dim">{t.browser.matches}</span>
+                      <span className="text-xl font-bold text-ivory tabular-nums">{compact(stat.matches)}</span>
+                    </span>
+                  </span>
+                </span>
+                <span className="build-podium-step" aria-hidden="true">{num(i + 1)}</span>
+              </FilterLink>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** Hueco del podio mientras llega, para que los filtros no salten al aparecer. */
+function PodiumSkeleton() {
+  return (
+    <div aria-hidden="true" className="mt-10">
+      <div className="h-9 w-64 max-w-full bg-wine/40" />
+      <div className="mt-3 h-4 w-80 max-w-full bg-wine/30" />
+      <ol className="build-podium mt-6">
+        {[1, 2, 3].map((place) => (
+          <li key={place} data-place={place}>
+            <span className="build-podium-link">
+              <span className="build-podium-art bg-wine/60" />
+              <span className="build-podium-info">
+                <span className="h-5 w-40 max-w-full bg-wine/40" />
+                <span className="h-4 w-24 bg-wine/30" />
+                <span className="h-11 w-36 max-w-full bg-wine/30" />
+              </span>
+              <span className="build-podium-step">{place}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -277,6 +391,7 @@ async function Skeleton() {
   const t = (await getT()).builds;
   return (
     <div aria-busy="true" aria-label={t.loadingAria}>
+      <PodiumSkeleton />
       <LoadingState label={t.loading} className="mt-8" />
       <div className="mt-8 h-32 border-y border-brass-dim" />
       <SkeletonRows />

@@ -31,6 +31,11 @@ export const builds = pair(
     topPlayed: (n: number) => ` Se muestran las ${n} más jugadas.`,
     topWinrate: (n: number) => ` Se muestran las ${n} mejores.`,
     heroBuildsNone: (hero: string) => `No hay partidas analizadas con builds de ${hero} esta semana.`,
+    podium: {
+      title: "Podio de la semana",
+      intro: "Las tres builds más jugadas con cualquier héroe en los últimos 7 días. Pulsa una para ver sus objetos.",
+      place: (n: number) => `Puesto ${n}:`,
+    },
     browser: {
       aria: "Builds más jugadas",
       build: "Build",
@@ -100,6 +105,11 @@ export const builds = pair(
     topPlayed: (n: number) => ` Showing the ${n} most played.`,
     topWinrate: (n: number) => ` Showing the top ${n}.`,
     heroBuildsNone: (hero: string) => `There are no analyzed matches with ${hero} builds this week.`,
+    podium: {
+      title: "This week's podium",
+      intro: "The three most played builds on any hero over the last 7 days. Click one to see its items.",
+      place: (n: number) => `Place ${n}:`,
+    },
     browser: {
       aria: "Most played builds",
       build: "Build",

@@ -1,99 +1,28 @@
-import { type BrowserBadge, type BrowserHero, type BrowserItem, BuildBrowser } from "@/components/BuildBrowser";
-import { FilterLink, FilterResults, FilterScope, PendingNote } from "@/components/BuildFilters";
-import { RankFilter } from "@/components/RankFilter";
+import Image from "next/image";
+import { CopyCode } from "@/components/CopyCode";
+import Link from "@/components/Link";
 import { Unavailable } from "@/components/Unavailable";
-import {
-  type Item,
-  type Rank,
-  getBuildStatsByAuthorRank,
-  getBuilds,
-  getPlayerNames,
-  getPlayerRanks,
-  getRanks,
-  rankImage,
-  safe,
-} from "@/lib/api";
+import { type Item, getBuildStats, getBuilds, getPlayerNames, safe } from "@/lib/api";
 import { getT } from "@/i18n/server";
 import { getFormat } from "@/i18n/server-format";
-import Link from "@/components/Link";
 
-// Cada build es una subpetición y la ficha ya gasta unas cuantas (Workers gratis admite 50 por visita):
-// aquí se enseñan pocas y el resto se ve en /builds.
-const PAGE = 10;
-const MAX = 20;
-const ROMAN_SUB = ["", "I", "II", "III", "IV", "V", "VI"];
+const SLOT_VAR: Record<string, string> = {
+  weapon: "var(--slot-weapon)",
+  vitality: "var(--slot-vitality)",
+  spirit: "var(--slot-spirit)",
+};
 
-type Filters = { tier: number | null; build: number | null; n: number };
-
-function int(v: string | string[] | undefined): number | null {
-  const n = typeof v === "string" && v !== "" ? Number(v) : NaN;
-  return Number.isInteger(n) && n >= 0 ? n : null;
-}
-
-/** Builds de la comunidad de un héroe: mismo explorador que /builds, ya filtrado por héroe y con filtro de rango. */
-export async function HeroBuilds({
-  hero,
-  items,
-  searchParams,
-}: {
-  hero: BrowserHero;
-  items: Item[] | null;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const sp = await searchParams;
-  const rawTier = int(sp.rango);
-  const tier = rawTier !== null && rawTier >= 1 && rawTier <= 11 ? rawTier : null;
-  const f: Filters = { tier, build: int(sp.build), n: Math.min(MAX, Math.max(PAGE, int(sp.n) ?? PAGE)) };
-
-  const [ranks, stats] = await Promise.all([safe(getRanks()), safe(getBuildStatsByAuthorRank(hero.id, tier))]);
-  const rankOptions = (ranks ?? []).filter((r) => r.tier > 0).sort((a, b) => a.tier - b.tier);
-  const rank = rankOptions.find((r) => r.tier === tier) ?? null;
-
-  const href = (patch: Partial<Filters>) => {
-    const next = { ...f, ...patch };
-    const q = new URLSearchParams();
-    if (next.tier !== null) q.set("rango", String(next.tier));
-    if (next.n !== PAGE) q.set("n", String(next.n));
-    if (next.build !== null) q.set("build", String(next.build));
-    const s = q.toString();
-    return `/heroes/${hero.id}${s ? `?${s}` : ""}#builds`;
-  };
-
-  return (
-    <FilterScope>
-      <div className="mt-6 flex flex-col gap-3 border-y border-brass-dim py-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <RankFilter ranks={rankOptions} tier={tier} hrefFor={(t) => href({ tier: t, build: null, n: PAGE })} />
-          <PendingNote />
-        </div>
-      </div>
-      <FilterResults>
-        <Results f={f} stats={stats} hero={hero} items={items} rankName={rank?.name ?? null} allRanks={rankOptions} href={href} />
-      </FilterResults>
-    </FilterScope>
-  );
-}
-
-async function Results({
-  f,
-  stats,
-  hero,
-  items,
-  rankName,
-  allRanks,
-  href,
-}: {
-  f: Filters;
-  stats: Awaited<ReturnType<typeof getBuildStatsByAuthorRank>> | null;
-  hero: BrowserHero;
-  items: Item[] | null;
-  rankName: string | null;
-  allRanks: Rank[];
-  href: (patch: Partial<Filters>) => string;
-}) {
+/**
+ * La build recomendada del héroe (la más jugada en 7 días), desglosada por las fases que definió su autor.
+ * Para comparar y filtrar está /builds. Cada build es una subpetición, así que solo se piden las primeras
+ * por si el detalle de la más jugada falla.
+ */
+export async function HeroBuilds({ hero, items }: { hero: { id: number; name: string }; items: Item[] | null }) {
   const m = await getT();
   const t = m.builds;
-  const { date, num } = await getFormat();
+  const th = m.heroes.detail;
+  const { compact, pct } = await getFormat();
+  const stats = await safe(getBuildStats(hero.id));
   if (!stats) {
     return (
       <div className="mt-6">
@@ -101,95 +30,104 @@ async function Results({
       </div>
     );
   }
-  if (stats.builds.length === 0) {
+
+  const top = stats.builds.slice(0, 3);
+  const details = await getBuilds(top.map((b) => b.buildId));
+  const stat = top.find((b) => details.has(b.buildId));
+  const detail = stat && details.get(stat.buildId);
+  const more = (
+    <Link
+      href={`/builds?heroe=${hero.id}`}
+      className="inline-block border border-brass px-4 py-2 text-sm font-bold tracking-[0.12em] text-brass uppercase no-underline transition-colors hover:bg-brass hover:text-ox-deep"
+    >
+      {th.moreBuilds}
+    </Link>
+  );
+  if (!stat || !detail) {
     return (
-      <p className="mt-6 max-w-[64ch] text-ivory-dim">
-        {f.tier === null ? (
-          t.heroBuildsNone(hero.name)
+      <div className="mt-6">
+        {top.length === 0 ? (
+          <p className="max-w-[64ch] text-ivory-dim">{t.heroBuildsNone(hero.name)}</p>
         ) : (
-          <>
-            {t.noneForRank(num(stats.pool), hero.name, rankName ?? "")}{" "}
-            <FilterLink href={href({ tier: null, build: null, n: PAGE })} className="text-brass underline">
-              {t.allRanks}
-            </FilterLink>
-            .
-          </>
+          <Unavailable what={t.what} />
         )}
-      </p>
+        <p className="mt-4">{more}</p>
+      </div>
     );
   }
 
-  // Las builds llegan ya filtradas por el rango del autor y solo se pide el detalle de las que se muestran:
-  // en Workers gratis cada visita admite 50 subpeticiones y cada build es una.
-  const ids = stats.builds.slice(0, Math.min(MAX, f.n + 1)).map((b) => b.buildId);
-  if (f.build !== null && stats.builds.some((b) => b.buildId === f.build)) ids.push(f.build);
-  const detailById = await getBuilds(ids);
-  const authorIds = [...detailById.values()].map((d) => d.authorId);
-  const [names, ranks] = await Promise.all([safe(getPlayerNames(authorIds)), safe(getPlayerRanks(authorIds))]).then(
-    ([n, r]) => [n ?? {}, r ?? {}] as const,
-  );
-  const badges: Record<number, BrowserBadge> = {};
-  for (const [id, r] of Object.entries(ranks)) {
-    const info = allRanks.find((x) => x.tier === r.tier);
-    const img = info?.images[`large_subrank${r.subrank}_webp`] ?? info?.images[`large_subrank${r.subrank}`] ?? rankImage(allRanks, r.tier, r.subrank);
-    if (img && info?.name) badges[Number(id)] = { image: img, label: `${info.name} ${ROMAN_SUB[r.subrank] ?? r.subrank}` };
-  }
+  const author = (await safe(getPlayerNames([detail.authorId])))?.[detail.authorId];
+  const itemById = new Map((items ?? []).map((i) => [i.id, i]));
 
-  const matching = stats.builds;
-  const shown = matching.slice(0, f.n);
-  const selected = matching.find((b) => b.buildId === f.build) ?? shown[0];
-  const list = shown.some((b) => b.buildId === selected.buildId) ? shown : [selected, ...shown];
-
-  const itemMap: Record<number, BrowserItem> = {};
-  for (const i of items ?? []) {
-    if (i.type !== "upgrade") continue;
-    itemMap[i.id] = {
-      name: i.name,
-      image: i.image,
-      slot: i.slot,
-      tier: i.tier,
-      upgrade: true,
-      cost: i.cost,
-      quip: i.quip,
-      inShop: i.inShop,
-    };
-  }
-
-  const rest = matching.length - shown.length;
   return (
-    <>
-      <p className="mt-4 text-sm text-ivory-dim">
-        {f.tier === null
-          ? t.summaryAll(num(stats.builds.length), date(stats.since))
-          : t.summaryRank(num(matching.length), rankName ?? "", num(stats.pool), date(stats.since))}
-        .
-      </p>
-      <BuildBrowser
-        key={`${hero.id}-${f.tier}`}
-        rows={list.map((b) => {
-          const d = detailById.get(b.buildId) ?? null;
-          return {
-            stat: b,
-            detail: d,
-            author: d ? (names[d.authorId] ?? null) : null,
-            badge: d ? (badges[d.authorId] ?? null) : null,
-          };
-        })}
-        initialId={selected.buildId}
-        heroes={{ [hero.id]: hero }}
-        items={itemMap}
-        tier={null}
-        rankName={null}
-        moreHref={rest > 0 && f.n < MAX ? href({ n: f.n + PAGE, build: null }) : null}
-        moreCount={Math.min(PAGE, rest)}
-      />
-      {rest > 0 && f.n >= MAX && (
-        <p className="mt-4 text-sm">
-          <Link href={`/builds?heroe=${hero.id}${f.tier !== null ? `&rango=${f.tier}` : ""}`} className="text-brass underline">
-            {m.heroes.detail.seeBuilds(hero.name)}
-          </Link>
-        </p>
-      )}
-    </>
+    <div className="mt-6">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-y border-brass-dim py-4">
+        <div className="min-w-0">
+          <h3 className="text-xl font-semibold break-words text-ivory">{detail.name || t.browser.buildN(stat.buildId)}</h3>
+          <p className="text-sm text-ivory-dim">
+            {author && `${t.browser.by.replace(/^\s*·\s*/, "")}${author} · `}
+            <span className={stat.winRate >= 0.5 ? "text-win" : "text-loss"}>{pct(stat.winRate)}</span>{" "}
+            {t.browser.winsSuffix} · {t.browser.matchCount(compact(stat.matches), stat.matches === 1)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <CopyCode code={String(stat.buildId)} />
+          {more}
+        </div>
+      </div>
+
+      <ol>
+        {detail.sections.map((s, i) => (
+          <li
+            key={i}
+            className="grid gap-x-8 gap-y-3 border-b border-brass-dim/40 py-5 md:grid-cols-[12rem_minmax(0,1fr)]"
+          >
+            <div className="flex items-baseline gap-3">
+              <span className="text-2xl leading-none font-bold text-brass" aria-hidden="true">
+                {i + 1}
+              </span>
+              <div className="min-w-0">
+                <h4 className="font-bold break-words text-ivory">{s.name || t.browser.section(i + 1)}</h4>
+                {s.optional && <p className="text-xs text-ivory-dim">{t.browser.optional}</p>}
+              </div>
+            </div>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-4">
+              {s.items.map((it, j) => {
+                const item = itemById.get(it.itemId);
+                const color = (item?.slot && SLOT_VAR[item.slot]) || "var(--brass-dim)";
+                const body = (
+                  <>
+                    <span
+                      className="grid size-14 place-items-center border transition-[filter] group-hover:brightness-125"
+                      style={{
+                        borderColor: `color-mix(in oklab, ${color} 70%, transparent)`,
+                        background: `color-mix(in oklab, ${color} 24%, var(--ox-deep))`,
+                      }}
+                    >
+                      {item?.image && <Image src={item.image} alt="" width={40} height={40} className="size-10 object-contain" />}
+                    </span>
+                    <span className="text-xs leading-snug break-words text-ivory-dim group-hover:text-ivory">
+                      {item?.name ?? t.browser.unknownItem}
+                    </span>
+                  </>
+                );
+                const cls = "group flex flex-col items-center gap-1.5 text-center no-underline";
+                return (
+                  <li key={`${it.itemId}-${j}`} title={it.annotation || undefined}>
+                    {item?.inShop ? (
+                      <Link href={`/objetos/${it.itemId}`} prefetch={false} className={cls}>
+                        {body}
+                      </Link>
+                    ) : (
+                      <span className={cls}>{body}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

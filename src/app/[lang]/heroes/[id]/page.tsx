@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/heroes/[id
   });
 }
 
-export default async function HeroPage({ params, searchParams }: PageProps<"/[lang]/heroes/[id]">) {
+export default async function HeroPage({ params }: PageProps<"/[lang]/heroes/[id]">) {
   const m = await getT();
   const t = m.heroes.detail;
   // El 404 se decide antes del Suspense: dentro, la respuesta ya habría salido con un 200.
@@ -66,21 +66,14 @@ export default async function HeroPage({ params, searchParams }: PageProps<"/[la
   return (
     <main className="mx-auto max-w-[1320px] px-4 pb-8 sm:px-8">
       <Suspense fallback={<LoadingState label={t.loading} className="mt-10" />}>
-        <HeroView params={params} searchParams={searchParams} />
+        <HeroView params={params} />
       </Suspense>
     </main>
   );
 }
 
 /** Se renderiza en cada visita (sin `generateStaticParams`); todos sus datos salen de la caché. */
-async function HeroView({
-  params,
-  searchParams,
-}: {
-  params: PageProps<"/[lang]/heroes/[id]">["params"];
-  // Filtros de builds: solo los lee HeroBuilds, dentro de su propio Suspense, para no retrasar la ficha.
-  searchParams: PageProps<"/[lang]/heroes/[id]">["searchParams"];
-}) {
+async function HeroView({ params }: { params: PageProps<"/[lang]/heroes/[id]">["params"] }) {
   const m = await getT();
   const t = m.heroes.detail;
   const { compact, num, pct } = await getFormat();
@@ -146,7 +139,7 @@ async function HeroView({
           <h2 id="builds-titulo" className="hero-heading">{t.builds}</h2>
           <p className="mt-2 max-w-[64ch] text-sm text-ivory-dim">{t.buildsIntro(detail.name)}</p>
           <Suspense fallback={<LoadingState label={m.builds.loading} className="mt-6" />}>
-            <HeroBuilds hero={{ id: heroId, name: detail.name, small: hero?.small ?? "" }} items={items} searchParams={searchParams} />
+            <HeroBuilds hero={{ id: heroId, name: detail.name }} items={items} />
           </Suspense>
         </section>
       ),
